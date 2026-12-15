@@ -1,9 +1,20 @@
 import crypto from "node:crypto";
 import { promises as fs } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { PortalSyncLog, Tender } from "@/types/tender";
 
-const DATA_DIR = path.join(process.cwd(), ".data");
+function resolveDataDir(): string {
+  if (process.env.DATA_DIR?.trim()) {
+    return path.resolve(process.env.DATA_DIR.trim());
+  }
+  if (process.env.VERCEL === "1") {
+    return path.join(os.tmpdir(), "tenderiq-data");
+  }
+  return path.join(process.cwd(), ".data");
+}
+
+const DATA_DIR = resolveDataDir();
 const LIVE_TENDERS_FILE = path.join(DATA_DIR, "live-tenders.json");
 const SYNC_LOGS_FILE = path.join(DATA_DIR, "sync-logs.json");
 

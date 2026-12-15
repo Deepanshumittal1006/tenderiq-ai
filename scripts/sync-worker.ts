@@ -13,7 +13,9 @@ try {
 
 const WATCH_INTERVAL_MS = 2 * 60 * 60 * 1000; // 2 hours
 const TARGET_INGEST_URL =
-  process.env.INGEST_TARGET_URL || "http://localhost:3000/api/ingest/feed";
+  process.env.INGEST_URL?.trim() ||
+  process.env.INGEST_TARGET_URL?.trim() ||
+  "http://localhost:3000/api/ingest/feed";
 
 const WORKER_TARGET_IDS: PortalConnectorId[] = [
   "becil",
