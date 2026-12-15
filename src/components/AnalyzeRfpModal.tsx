@@ -11,36 +11,14 @@ import {
   X,
 } from "lucide-react";
 import { useTenderContext } from "@/context/TenderContext";
-import { savePdfBlob } from "@/lib/pdf-storage";
-import { Tender } from "@/types/tender";
+import {
+  formatClientUploadError,
+  uploadAndAnalyzeRfpPdf,
+} from "@/lib/pdf-upload-client";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 type StepState = "idle" | "uploading" | "extracting" | "evaluating" | "done" | "error";
-
-function formatUiErrorMessage(err: unknown): string {
-  const raw =
-    err instanceof Error
-      ? err.message
-      : typeof err === "string"
-        ? err
-        : "Failed to analyze RFP PDF.";
-  const jsonStart = raw.indexOf("{");
-  if (jsonStart !== -1) {
-    try {
-      const parsed = JSON.parse(raw.slice(jsonStart)) as {
-        error?: string | { message?: string };
-      };
-      if (typeof parsed.error === "string") return parsed.error;
-      if (parsed.error && typeof parsed.error.message === "string") {
-        return parsed.error.message;
-      }
-    } catch {
-      // Fallback below
-    }
-  }
-  return raw;
-}
 
 export function AnalyzeRfpModal({
   open,
@@ -80,45 +58,19 @@ export function AnalyzeRfpModal({
   const handleAnalyze = async () => {
     if (!selectedFile) return;
     setErrorMsg("");
-    setStep("uploading");
+    setStep("extracting");
 
     try {
-      const blobKey = `rfp-blob-${Date.now()}`;
-      await savePdfBlob(blobKey, selectedFile);
-
-      setStep("extracting");
-      const formData = new FormData();
-      formData.append("file", selectedFile);
-      formData.append("profile", JSON.stringify(companyProfile));
-      formData.append("blobKey", blobKey);
-
-      const res = await fetch("/api/analyze-rfp", {
-        method: "POST",
-        body: formData,
-      });
-
+      const tender = await uploadAndAnalyzeRfpPdf(selectedFile, companyProfile);
       setStep("evaluating");
-      let data: { tender?: Tender; error?: string } = {};
-      try {
-        data = (await res.json()) as { tender?: Tender; error?: string };
-      } catch {
-        throw new Error(
-          `Server returned an unexpected response (HTTP ${res.status}). Please try again.`
-        );
-      }
-
-      if (!res.ok || !data.tender) {
-        throw new Error(data.error || `Analysis failed (HTTP ${res.status}).`);
-      }
-
-      addAnalyzedTender(data.tender);
+      addAnalyzedTender(tender);
       setStep("done");
-      setSelectedTenderId(data.tender.id);
+      setSelectedTenderId(tender.id);
       onOpenChange(false);
       resetModal();
     } catch (err) {
       setStep("error");
-      setErrorMsg(formatUiErrorMessage(err));
+      setErrorMsg(formatClientUploadError(err));
     }
   };
 

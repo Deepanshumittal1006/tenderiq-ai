@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import {
   AlertCircle,
   FileSpreadsheet,
+  FileUp,
   Loader2,
   Sparkles,
   Trash2,
@@ -17,6 +18,10 @@ import {
 } from "@/lib/excel-synopsis";
 import { parseCustomTemplateFile } from "@/lib/custom-template";
 import { getPdfBlob } from "@/lib/pdf-storage";
+import {
+  formatClientUploadError,
+  uploadAndAnalyzeRfpPdf,
+} from "@/lib/pdf-upload-client";
 import {
   CustomTemplateAnswer,
   EligibilityResult,
@@ -185,6 +190,7 @@ export function BidSynopsisTab({
   evaluation: EligibilityResult;
 }) {
   const {
+    companyProfile,
     preparedBy,
     setPreparedBy,
     synopsisOverrides,
@@ -194,14 +200,27 @@ export function BidSynopsisTab({
     removeCustomTemplate,
     customAnswersMap,
     saveCustomAnswers,
+    analyzeLiveTender,
+    addAnalyzedTender,
+    setSelectedTenderId,
   } = useTenderContext();
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const livePdfInputRef = useRef<HTMLInputElement | null>(null);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
   const [exportingXlsx, setExportingXlsx] = useState(false);
   const [fillingCustom, setFillingCustom] = useState(false);
   const [exportingCustom, setExportingCustom] = useState(false);
   const [templateError, setTemplateError] = useState("");
+  const [autoFillingLive, setAutoFillingLive] = useState(false);
+  const [uploadingLivePdf, setUploadingLivePdf] = useState(false);
+  const [liveFillError, setLiveFillError] = useState("");
+
+  const isIncompleteLiveSync = Boolean(
+    tender.isLiveSynced &&
+      !tender.aiDeepAnalyzed &&
+      (!tender.scopeOfWorkBrief || tender.boq.length === 0)
+  );
 
   const activeOverrides = synopsisOverrides[tender.id];
   const synopsisRows = buildBidSynopsisRows(
@@ -315,6 +334,100 @@ export function BidSynopsisTab({
 
   return (
     <div className="space-y-5">
+      {isIncompleteLiveSync && (
+        <div className="rounded-lg border border-[#99F6E4] bg-[#F0FDFA] p-3.5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-semibold text-[#0F766E]">
+                Live Portal Listing — Full 58-Point Synopsis Pending
+              </div>
+              <p className="mt-0.5 text-xs text-[#334155] leading-relaxed">
+                This tender was synced from the live portal listing. Run AI Deep
+                Analysis or upload its RFP PDF to auto-fill all 58 Bid Synopsis
+                points.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={livePdfInputRef}
+                type="file"
+                accept="application/pdf,.pdf"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.currentTarget.value = "";
+                  if (!file) return;
+                  setLiveFillError("");
+                  setUploadingLivePdf(true);
+                  try {
+                    const analyzed = await uploadAndAnalyzeRfpPdf(
+                      file,
+                      companyProfile
+                    );
+                    addAnalyzedTender(analyzed);
+                    setSelectedTenderId(analyzed.id);
+                  } catch (err) {
+                    setLiveFillError(formatClientUploadError(err));
+                  } finally {
+                    setUploadingLivePdf(false);
+                  }
+                }}
+              />
+              <Button
+                size="sm"
+                disabled={autoFillingLive || uploadingLivePdf}
+                onClick={async () => {
+                  setLiveFillError("");
+                  setAutoFillingLive(true);
+                  try {
+                    await analyzeLiveTender(tender.id);
+                  } catch (err) {
+                    setLiveFillError(formatClientUploadError(err));
+                  } finally {
+                    setAutoFillingLive(false);
+                  }
+                }}
+              >
+                {autoFillingLive ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Auto-Filling...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Auto-Fill 58 Points with AI
+                  </>
+                )}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={autoFillingLive || uploadingLivePdf}
+                onClick={() => livePdfInputRef.current?.click()}
+              >
+                {uploadingLivePdf ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0F766E]" />
+                    Uploading...
+                  </>
+                ) : (
+                  <>
+                    <FileUp className="h-3.5 w-3.5 text-[#0F766E]" />
+                    Upload RFP PDF
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+          {liveFillError && (
+            <div className="rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#991B1B]">
+              {liveFillError}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Editable Fields + Download 58-Point Synopsis */}
       <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

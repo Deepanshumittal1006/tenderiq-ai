@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   AlertTriangle,
   Bookmark,
@@ -11,6 +11,7 @@ import {
   ExternalLink,
   FileSpreadsheet,
   FileText,
+  FileUp,
   FolderDown,
   HelpCircle,
   Info,
@@ -39,6 +40,10 @@ import {
   downloadAllOfficialDocuments,
   downloadOfficialDocument,
 } from "@/lib/official-docs";
+import {
+  formatClientUploadError,
+  uploadAndAnalyzeRfpPdf,
+} from "@/lib/pdf-upload-client";
 import { sanitizeExternalHttpUrl } from "@/lib/security/safe-url";
 import { ClassificationBadge } from "@/components/ClassificationBadge";
 import { BidSynopsisTab } from "@/components/BidSynopsisTab";
@@ -84,6 +89,7 @@ function StatusPill({ status }: { status: ParameterStatus }) {
     CONDITIONAL: "Check",
     FAIL: "Gap",
   };
+
   return (
     <Badge className={cn("text-[11px]", styles[status])}>
       {status} · {plainLabels[status]}
@@ -114,13 +120,17 @@ export function TenderDetailDrawer() {
     trackedIds,
     toggleTrackTender,
     deleteCustomTender,
+    addAnalyzedTender,
     analyzeLiveTender,
   } = useTenderContext();
 
+  const docsPdfInputRef = useRef<HTMLInputElement | null>(null);
   const [docType, setDocType] = useState<BidDocType>("compliance_matrix");
   const [copied, setCopied] = useState(false);
   const [downloadingAll, setDownloadingAll] = useState(false);
   const [deepAnalyzing, setDeepAnalyzing] = useState(false);
+  const [uploadingInlinePdf, setUploadingInlinePdf] = useState(false);
+  const [inlineUploadError, setInlineUploadError] = useState("");
   const [deepAnalyzeError, setDeepAnalyzeError] = useState<{
     tenderId: string;
     message: string;
@@ -158,6 +168,21 @@ export function TenderDetailDrawer() {
       setTimeout(() => setCopied(false), 1800);
     } catch {
       // Clipboard fallback ignored
+    }
+  };
+
+  const handleInlinePdfUpload = async (file: File | null | undefined) => {
+    if (!file) return;
+    setInlineUploadError("");
+    setUploadingInlinePdf(true);
+    try {
+      const analyzed = await uploadAndAnalyzeRfpPdf(file, companyProfile);
+      addAnalyzedTender(analyzed);
+      setSelectedTenderId(analyzed.id);
+    } catch (err) {
+      setInlineUploadError(formatClientUploadError(err));
+    } finally {
+      setUploadingInlinePdf(false);
     }
   };
 
@@ -753,9 +778,59 @@ export function TenderDetailDrawer() {
 
                 {(!tender.officialDocuments ||
                   tender.officialDocuments.length === 0) ? (
-                  <p className="text-xs text-[#64748B]">
-                    No official documents indexed for this tender yet.
-                  </p>
+                  <div className="space-y-2.5 pt-1">
+                    <p className="text-xs text-[#64748B]">
+                      No direct PDF files were exposed by this portal listing.
+                      Open the original tender notice or upload its RFP PDF here
+                      for full extraction.
+                    </p>
+                    <input
+                      ref={docsPdfInputRef}
+                      type="file"
+                      accept="application/pdf,.pdf"
+                      className="hidden"
+                      onChange={(e) => {
+                        void handleInlinePdfUpload(e.target.files?.[0]);
+                        e.currentTarget.value = "";
+                      }}
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      {safeSourceUrl && (
+                        <a
+                          href={safeSourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-white px-3 text-xs font-medium text-[#0F172A] hover:bg-[#F8FAFC]"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5 text-[#0F766E]" />
+                          Open Original Tender on Portal
+                        </a>
+                      )}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={uploadingInlinePdf}
+                        onClick={() => docsPdfInputRef.current?.click()}
+                      >
+                        {uploadingInlinePdf ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0F766E]" />
+                            Analyzing PDF...
+                          </>
+                        ) : (
+                          <>
+                            <FileUp className="h-3.5 w-3.5 text-[#0F766E]" />
+                            Upload Tender PDF Here
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                    {inlineUploadError && (
+                      <div className="rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#991B1B]">
+                        {inlineUploadError}
+                      </div>
+                    )}
+                  </div>
                 ) : (
                   <div className="space-y-1.5">
                     {tender.officialDocuments.map((doc) => (
@@ -814,6 +889,15 @@ export function TenderDetailDrawer() {
                 <h4 className="text-xs font-semibold uppercase tracking-wide text-[#64748B]">
                   AI-Prepared Bid Submission Drafts
                 </h4>
+                {(evaluation.classification === "S7" ||
+                  evaluation.classification === "S6") && (
+                  <div className="flex items-center gap-2 rounded-md border border-[#FED7AA] bg-[#FFF7ED] px-3 py-2 text-xs text-[#9A3412]">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      Note: Eligibility gaps detected — review before submitting
+                    </span>
+                  </div>
+                )}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {[
                   {

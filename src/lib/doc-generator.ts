@@ -37,20 +37,32 @@ export function generateComplianceMatrixText(
   lines.push(``);
   lines.push(`2. TENDER SPECIFIC CHECKLIST ITEMS`);
   lines.push(`------------------------------------------------------------`);
-  tender.complianceChecklist.forEach((item, idx) => {
+  if (tender.complianceChecklist.length === 0) {
     lines.push(
-      `${idx + 1}. [${item.clauseRef}] ${item.requirement}\n   Supporting Doc: ${item.documentRequired}\n   Bidder Status: COMPLIED / ATTACHED`
+      `  No tender-specific checklist items extracted yet (run AI Deep Analysis or upload RFP PDF).`
     );
-  });
+  } else {
+    tender.complianceChecklist.forEach((item, idx) => {
+      lines.push(
+        `${idx + 1}. [${item.clauseRef}] ${item.requirement}\n   Supporting Doc: ${item.documentRequired}\n   Bidder Status: COMPLIED / ATTACHED`
+      );
+    });
+  }
 
   lines.push(``);
   lines.push(`3. BOQ TECHNICAL COMPLIANCE SUMMARY`);
   lines.push(`------------------------------------------------------------`);
-  tender.boq.forEach((b, idx) => {
+  if (tender.boq.length === 0) {
     lines.push(
-      `${idx + 1}. ${b.itemName} (${b.qty} ${b.unit}) — ${b.specSummary} -> COMPLIED`
+      `  No BOQ line items extracted yet (run AI Deep Analysis or upload RFP PDF).`
     );
-  });
+  } else {
+    tender.boq.forEach((b, idx) => {
+      lines.push(
+        `${idx + 1}. ${b.itemName} (${b.qty} ${b.unit}) — ${b.specSummary} -> COMPLIED`
+      );
+    });
+  }
 
   return lines.join("\n");
 }
