@@ -42,12 +42,18 @@ export function normalizeLicenseTier(raw: unknown): LicenseTier {
   return "enterprise";
 }
 
+function cleanEnvValue(raw: string | undefined): string | undefined {
+  const trimmed = raw?.trim();
+  if (!trimmed) return undefined;
+  return trimmed.replace(/^['"]|['"]$/g, "").trim() || undefined;
+}
+
 export function getSupabasePublicConfig(): {
   url: string;
   anonKey: string;
 } | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim().replace(/\/+$/, "");
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
+  const url = cleanEnvValue(process.env.NEXT_PUBLIC_SUPABASE_URL)?.replace(/\/+$/, "");
+  const anonKey = cleanEnvValue(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
   if (!url || !anonKey) return null;
   return { url, anonKey };
 }
@@ -60,8 +66,29 @@ export function getSupabaseAdminConfig(): {
   url: string;
   serviceRoleKey: string;
 } | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim().replace(/\/+$/, "");
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  const url = cleanEnvValue(process.env.NEXT_PUBLIC_SUPABASE_URL)?.replace(/\/+$/, "");
+  const serviceRoleKey = cleanEnvValue(process.env.SUPABASE_SERVICE_ROLE_KEY);
   if (!url || !serviceRoleKey) return null;
   return { url, serviceRoleKey };
+}
+
+/**
+ * Safely decodes the middle JWT payload (without logging or verifying signature)
+ * to detect whether a legacy Supabase key carries role="service_role" vs "anon".
+ */
+export function inspectSupabaseJwtRole(key: string | undefined): string | null {
+  if (!key) return null;
+  const cleaned = cleanEnvValue(key);
+  if (!cleaned) return null;
+  const parts = cleaned.split(".");
+  if (parts.length !== 3) return null;
+  try {
+    const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), "=");
+    const json = Buffer.from(padded, "base64").toString("utf8");
+    const parsed = JSON.parse(json) as { role?: unknown };
+    return typeof parsed.role === "string" ? parsed.role : null;
+  } catch {
+    return null;
+  }
 }

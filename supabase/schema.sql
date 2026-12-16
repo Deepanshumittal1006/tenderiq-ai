@@ -21,6 +21,16 @@ CREATE INDEX IF NOT EXISTS idx_live_tenders_updated_at ON public.live_tenders (u
 
 ALTER TABLE public.live_tenders ENABLE ROW LEVEL SECURITY;
 
+GRANT ALL ON public.live_tenders TO service_role;
+
+DROP POLICY IF EXISTS "Service role full access to live_tenders" ON public.live_tenders;
+CREATE POLICY "Service role full access to live_tenders"
+  ON public.live_tenders
+  FOR ALL
+  TO service_role
+  USING (true)
+  WITH CHECK (true);
+
 DROP POLICY IF EXISTS "Authenticated users can read live_tenders" ON public.live_tenders;
 CREATE POLICY "Authenticated users can read live_tenders"
   ON public.live_tenders
@@ -50,6 +60,16 @@ ALTER TABLE public.sync_logs ADD COLUMN IF NOT EXISTS message TEXT NOT NULL DEFA
 ALTER TABLE public.sync_logs ADD COLUMN IF NOT EXISTS synced_at TIMESTAMPTZ;
 
 ALTER TABLE public.sync_logs ENABLE ROW LEVEL SECURITY;
+
+GRANT ALL ON public.sync_logs TO service_role;
+
+DROP POLICY IF EXISTS "Service role full access to sync_logs" ON public.sync_logs;
+CREATE POLICY "Service role full access to sync_logs"
+  ON public.sync_logs
+  FOR ALL
+  TO service_role
+  USING (true)
+  WITH CHECK (true);
 
 DROP POLICY IF EXISTS "Authenticated users can read sync_logs" ON public.sync_logs;
 CREATE POLICY "Authenticated users can read sync_logs"

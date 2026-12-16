@@ -38,6 +38,12 @@ export function createSupabaseAdminClient() {
     auth: {
       persistSession: false,
       autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+    global: {
+      headers: {
+        Authorization: `Bearer ${cfg.serviceRoleKey}`,
+      },
     },
   });
 }

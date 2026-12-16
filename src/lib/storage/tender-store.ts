@@ -2,6 +2,10 @@ import crypto from "node:crypto";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {
+  getSupabaseAdminConfig,
+  inspectSupabaseJwtRole,
+} from "@/lib/supabase/config";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { PortalConnectorId, PortalName, PortalSyncLog, PortalSyncStatus, Tender } from "@/types/tender";
 
@@ -137,14 +141,21 @@ const fileTenderStore: TenderRepository = {
 export class SupabaseStoreError extends Error {
   readonly code: string;
 
-  constructor(op: string, code: string | undefined, rawMessage: string) {
+  constructor(
+    op: string,
+    code: string | undefined,
+    rawMessage: string,
+    keyRole?: string | null
+  ) {
     const safeCode = code || "DB_ERR";
     let hint = "Verify Supabase schema and service role credentials.";
-    if (safeCode === "42P01") {
+    if (keyRole && keyRole !== "service_role") {
+      hint = `SUPABASE_SERVICE_ROLE_KEY is set to an '${keyRole}' key, not 'service_role'.`;
+    } else if (safeCode === "42P01") {
       hint = "Table missing — run supabase/schema.sql in Supabase SQL Editor.";
     } else if (safeCode === "42501") {
       hint =
-        "RLS blocked write — verify SUPABASE_SERVICE_ROLE_KEY is the service_role secret key.";
+        "RLS blocked write — verify SUPABASE_SERVICE_ROLE_KEY is the service_role key and re-run supabase/schema.sql.";
     } else if (safeCode === "42703") {
       hint = "Schema column mismatch — re-run supabase/schema.sql.";
     } else if (safeCode === "23502") {
@@ -158,6 +169,10 @@ export class SupabaseStoreError extends Error {
     this.name = "SupabaseStoreError";
     this.code = safeCode;
   }
+}
+
+function getConfiguredAdminKeyRole(): string | null {
+  return inspectSupabaseJwtRole(getSupabaseAdminConfig()?.serviceRoleKey);
 }
 
 function toLiveTenderRow(t: Tender) {
@@ -222,7 +237,8 @@ export const jsonTenderStore: TenderRepository = {
         throw new SupabaseStoreError(
           "live_tenders upsert",
           error.code,
-          error.message
+          error.message,
+          getConfiguredAdminKeyRole()
         );
       }
     }
@@ -262,7 +278,8 @@ export const jsonTenderStore: TenderRepository = {
       throw new SupabaseStoreError(
         "live_tenders update",
         error.code,
-        error.message
+        error.message,
+        getConfiguredAdminKeyRole()
       );
     }
 
@@ -282,7 +299,8 @@ export const jsonTenderStore: TenderRepository = {
       throw new SupabaseStoreError(
         "live_tenders delete",
         error.code,
-        error.message
+        error.message,
+        getConfiguredAdminKeyRole()
       );
     }
 
@@ -375,7 +393,8 @@ export const jsonTenderStore: TenderRepository = {
       throw new SupabaseStoreError(
         "sync_logs upsert",
         error.code,
-        error.message
+        error.message,
+        getConfiguredAdminKeyRole()
       );
     }
   },
