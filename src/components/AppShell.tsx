@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   Bell,
   BookA,
@@ -13,6 +14,8 @@ import {
   Globe,
   Handshake,
   Loader2,
+  LogIn,
+  LogOut,
   Menu,
   Package,
   PanelLeftClose,
@@ -30,6 +33,7 @@ import {
   useTenderContext,
 } from "@/context/TenderContext";
 import { formatINRFromLakhs } from "@/lib/formatters";
+import { LICENSE_TIER_META } from "@/lib/supabase/config";
 import { AllTendersView } from "@/components/views/AllTendersView";
 import { StartupOpportunitiesView } from "@/components/views/StartupOpportunitiesView";
 import { CompanyProfileView } from "@/components/views/CompanyProfileView";
@@ -125,7 +129,13 @@ export function AppShell() {
     syncSummary,
     dismissSyncSummary,
     syncPortals,
+    authUser,
+    supabaseConfigured,
+    licenseTier,
+    signOut,
   } = useTenderContext();
+
+  const tierMeta = LICENSE_TIER_META[licenseTier];
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -214,9 +224,15 @@ export function AppShell() {
           >
             <button
               type="button"
+              disabled={!tierMeta.allowBidder}
+              title={
+                tierMeta.allowBidder
+                  ? "Bidder & Startup Workspace"
+                  : "Upgrade license tier to unlock Bidder Edition"
+              }
               onClick={() => setEdition("bidder")}
               className={cn(
-                "rounded py-1 text-xs transition-colors cursor-pointer",
+                "rounded py-1 text-xs transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed",
                 edition === "bidder"
                   ? "bg-white text-[#0F766E] font-semibold shadow-2xs border border-[#E2E8F0]"
                   : "text-[#64748B] hover:text-[#0F172A]"
@@ -226,9 +242,15 @@ export function AppShell() {
             </button>
             <button
               type="button"
+              disabled={!tierMeta.allowOem}
+              title={
+                tierMeta.allowOem
+                  ? "OEM Edition Workspace"
+                  : "Upgrade to OEM or Enterprise tier to unlock OEM Edition"
+              }
               onClick={() => setEdition("oem")}
               className={cn(
-                "rounded py-1 text-xs transition-colors cursor-pointer",
+                "rounded py-1 text-xs transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed",
                 edition === "oem"
                   ? "bg-white text-[#0F766E] font-semibold shadow-2xs border border-[#E2E8F0]"
                   : "text-[#64748B] hover:text-[#0F172A]"
@@ -349,8 +371,8 @@ export function AppShell() {
             })}
       </nav>
 
-      {/* Active Profile Footer Pill */}
-      <div className="border-t border-[#E2E8F0] p-2.5">
+      {/* Active Profile Footer Pill + License Tier / Auth */}
+      <div className="border-t border-[#E2E8F0] p-2.5 space-y-2">
         {edition === "bidder" ? (
           <button
             type="button"
@@ -418,6 +440,35 @@ export function AppShell() {
               </>
             )}
           </button>
+        )}
+
+        {(!collapsed || isMobile) && (
+          <div className="flex items-center justify-between gap-2 px-1 pt-0.5 text-[11px]">
+            <Badge className={cn("text-[10px] py-0", tierMeta.badgeClass)}>
+              {tierMeta.label} Tier
+            </Badge>
+            {authUser ? (
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                title={`Signed in as ${authUser.email ?? "User"}`}
+                className="inline-flex items-center gap-1 text-[#64748B] hover:text-[#991B1B] cursor-pointer"
+              >
+                <LogOut className="h-3 w-3" />
+                <span>Sign Out</span>
+              </button>
+            ) : supabaseConfigured ? (
+              <Link
+                href="/login"
+                className="inline-flex items-center gap-1 font-medium text-[#0F766E] hover:underline"
+              >
+                <LogIn className="h-3 w-3" />
+                <span>Sign In</span>
+              </Link>
+            ) : (
+              <span className="text-[10px] text-[#94A3B8]">Local Mode</span>
+            )}
+          </div>
         )}
       </div>
     </div>

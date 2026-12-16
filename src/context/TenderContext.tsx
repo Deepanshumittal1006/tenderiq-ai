@@ -38,6 +38,13 @@ import {
 } from "@/lib/eligibility-engine";
 import { evaluateOemTenderMatch } from "@/lib/oem-matcher";
 import { deletePdfBlob } from "@/lib/pdf-storage";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import {
+  LICENSE_TIER_META,
+  LicenseTier,
+  isSupabaseBrowserConfigured,
+  normalizeLicenseTier,
+} from "@/lib/supabase/config";
 
 export type NavSection =
   | "all-tenders"
@@ -129,6 +136,10 @@ interface TenderContextValue {
     templateId: string,
     answers: CustomTemplateAnswer[]
   ) => void;
+  authUser: { id: string; email: string | null } | null;
+  supabaseConfigured: boolean;
+  licenseTier: LicenseTier;
+  signOut: () => Promise<void>;
 }
 
 const EDITION_STORAGE_KEY = "tenderiq_workspace_edition_v1";
@@ -288,6 +299,13 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
   const [syncError, setSyncError] = useState("");
   const [syncSummary, setSyncSummary] = useState<SyncSummary | null>(null);
   const syncLockRef = useRef(false);
+  const [authUser, setAuthUser] = useState<{
+    id: string;
+    email: string | null;
+  } | null>(null);
+  const [licenseTier, setLicenseTier] = useState<LicenseTier>("enterprise");
+  const supabaseConfigured = isSupabaseBrowserConfigured();
+  const workspaceSyncTimerRef = useRef<number | null>(null);
 
   const refreshLiveTenders = useCallback(async () => {
     try {
@@ -324,6 +342,121 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
+  }, []);
+
+  useEffect(() => {
+    if (!supabaseConfigured) return;
+    let cancelled = false;
+
+    fetch("/api/workspace")
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return (await res.json()) as {
+          configured?: boolean;
+          user?: { id: string; email: string | null } | null;
+          workspace?: {
+            licenseTier?: LicenseTier;
+            companyProfile?: CompanyProfile | null;
+            oemProfile?: OemProfile | null;
+            customTenders?: Tender[] | null;
+            trackedIds?: string[] | null;
+            customTemplate?: {
+              preparedBy?: string;
+              synopsisOverrides?: Record<string, BidSynopsisOverrides>;
+              customTemplates?: CustomTemplate[];
+              customAnswersMap?: Record<string, CustomTemplateAnswer[]>;
+            } | null;
+            mafRequests?: MafRequest[] | null;
+          } | null;
+        };
+      })
+      .then((data) => {
+        if (cancelled || !data?.user || !data.workspace) return;
+        setAuthUser(data.user);
+        const tier = normalizeLicenseTier(data.workspace.licenseTier);
+        setLicenseTier(tier);
+
+        const meta = LICENSE_TIER_META[tier];
+        const curEdition = editionStore.getSnapshot();
+        if (!meta.allowOem && curEdition === "oem") {
+          editionStore.setValue("bidder");
+        } else if (!meta.allowBidder && curEdition === "bidder") {
+          editionStore.setValue("oem");
+        }
+
+        const ws = data.workspace;
+        if (ws.companyProfile && typeof ws.companyProfile === "object") {
+          profileStore.setValue(ws.companyProfile);
+        }
+        if (ws.oemProfile && typeof ws.oemProfile === "object") {
+          oemProfileStore.setValue(ws.oemProfile);
+        }
+        if (Array.isArray(ws.customTenders)) {
+          customTendersStore.setValue(ws.customTenders);
+        }
+        if (Array.isArray(ws.trackedIds)) {
+          trackedStore.setValue(ws.trackedIds);
+        }
+        if (Array.isArray(ws.mafRequests)) {
+          oemMafsStore.setValue(ws.mafRequests);
+        }
+        if (ws.customTemplate && typeof ws.customTemplate === "object") {
+          if (typeof ws.customTemplate.preparedBy === "string") {
+            preparedByStore.setValue(ws.customTemplate.preparedBy);
+          }
+          if (ws.customTemplate.synopsisOverrides) {
+            synopsisOverridesStore.setValue(ws.customTemplate.synopsisOverrides);
+          }
+          if (Array.isArray(ws.customTemplate.customTemplates)) {
+            customTemplatesStore.setValue(ws.customTemplate.customTemplates);
+          }
+          if (ws.customTemplate.customAnswersMap) {
+            customAnswersStore.setValue(ws.customTemplate.customAnswersMap);
+          }
+        }
+      })
+      .catch(() => {
+        // Offline or unauthenticated
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [supabaseConfigured]);
+
+  const scheduleWorkspaceSync = useCallback(() => {
+    if (!authUser) return;
+    if (workspaceSyncTimerRef.current !== null) {
+      window.clearTimeout(workspaceSyncTimerRef.current);
+    }
+    workspaceSyncTimerRef.current = window.setTimeout(() => {
+      void fetch("/api/workspace", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyProfile: profileStore.getSnapshot(),
+          oemProfile: oemProfileStore.getSnapshot(),
+          customTenders: customTendersStore.getSnapshot(),
+          trackedIds: trackedStore.getSnapshot(),
+          mafRequests: oemMafsStore.getSnapshot(),
+          customTemplate: {
+            preparedBy: preparedByStore.getSnapshot(),
+            synopsisOverrides: synopsisOverridesStore.getSnapshot(),
+            customTemplates: customTemplatesStore.getSnapshot(),
+            customAnswersMap: customAnswersStore.getSnapshot(),
+          },
+        }),
+      }).catch(() => {});
+    }, 600);
+  }, [authUser]);
+
+  const signOut = useCallback(async () => {
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) {
+      await supabase.auth.signOut().catch(() => {});
+    }
+    setAuthUser(null);
+    setLicenseTier("enterprise");
   }, []);
 
   const edition = useSyncExternalStore(
@@ -472,11 +605,15 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
   );
 
   const setEdition = (next: WorkspaceEdition) => {
+    const meta = LICENSE_TIER_META[licenseTier];
+    if (next === "oem" && !meta.allowOem) return;
+    if (next === "bidder" && !meta.allowBidder) return;
     editionStore.setValue(next);
   };
 
   const updateOemProfile = (next: OemProfile) => {
     oemProfileStore.setValue(next);
+    scheduleWorkspaceSync();
   };
 
   const mergeImportedOemData = (payload: {
@@ -505,6 +642,7 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
       certifications: mergedCerts,
       products: [...addedProducts, ...latest.products],
     });
+    scheduleWorkspaceSync();
   };
 
   const addMafRequest = (
@@ -517,6 +655,7 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
       updatedDate: new Date().toISOString().slice(0, 10),
     };
     oemMafsStore.setValue([created, ...latest]);
+    scheduleWorkspaceSync();
     return created;
   };
 
@@ -528,20 +667,24 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
         m.id === id ? { ...m, status, updatedDate: today } : m
       )
     );
+    scheduleWorkspaceSync();
   };
 
   const deleteMafRequest = (id: string) => {
     const latest = oemMafsStore.getSnapshot();
     oemMafsStore.setValue(latest.filter((m) => m.id !== id));
+    scheduleWorkspaceSync();
   };
 
   const updateProfile = (next: CompanyProfile) => {
     profileStore.setValue(next);
+    scheduleWorkspaceSync();
   };
 
   const addAnalyzedTender = (tender: Tender) => {
     const latest = customTendersStore.getSnapshot();
     customTendersStore.setValue([tender, ...latest]);
+    scheduleWorkspaceSync();
   };
 
   const deleteCustomTender = (tenderId: string) => {
@@ -582,6 +725,7 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
       }
       customAnswersStore.setValue(nextAnswers);
     }
+    scheduleWorkspaceSync();
   };
 
   const toggleTrackTender = (tenderId: string) => {
@@ -591,10 +735,12 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
       ? latest.filter((id) => id !== tenderId)
       : [...latest, tenderId];
     trackedStore.setValue(next);
+    scheduleWorkspaceSync();
   };
 
   const setPreparedBy = (name: string) => {
     preparedByStore.setValue(name);
+    scheduleWorkspaceSync();
   };
 
   const updateSynopsisOverrides = (
@@ -607,11 +753,13 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
       ...latest,
       [tenderId]: { ...current, ...patch },
     });
+    scheduleWorkspaceSync();
   };
 
   const addCustomTemplate = (template: CustomTemplate) => {
     const latest = customTemplatesStore.getSnapshot();
     customTemplatesStore.setValue([template, ...latest]);
+    scheduleWorkspaceSync();
   };
 
   const removeCustomTemplate = (templateId: string) => {
@@ -628,6 +776,7 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
       }
       customAnswersStore.setValue(nextAnswers);
     }
+    scheduleWorkspaceSync();
   };
 
   const saveCustomAnswers = (
@@ -640,6 +789,7 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
       ...latest,
       [`${tenderId}:${templateId}`]: answers,
     });
+    scheduleWorkspaceSync();
   };
 
   const evaluatedTenders = useMemo<EvaluatedTender[]>(() => {
@@ -728,6 +878,10 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
         removeCustomTemplate,
         customAnswersMap,
         saveCustomAnswers,
+        authUser,
+        supabaseConfigured,
+        licenseTier,
+        signOut,
       }}
     >
       {children}

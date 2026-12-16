@@ -1,0 +1,114 @@
+-- TenderIQ AI — Phase 6B Supabase PostgreSQL Schema & Strict RLS Policies
+-- Run this in your Supabase SQL Editor before enabling NEXT_PUBLIC_SUPABASE_URL.
+
+-- 1. Global Live Synced Tenders (Readable by authenticated users; written by service_role only)
+CREATE TABLE IF NOT EXISTS public.live_tenders (
+  id TEXT PRIMARY KEY,
+  portal TEXT NOT NULL,
+  reference_number TEXT,
+  title TEXT NOT NULL,
+  source_url TEXT,
+  data JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_live_tenders_portal ON public.live_tenders (portal);
+CREATE INDEX IF NOT EXISTS idx_live_tenders_updated_at ON public.live_tenders (updated_at DESC);
+
+ALTER TABLE public.live_tenders ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Authenticated users can read live_tenders" ON public.live_tenders;
+CREATE POLICY "Authenticated users can read live_tenders"
+  ON public.live_tenders
+  FOR SELECT
+  TO authenticated
+  USING (true);
+
+-- 2. Portal Sync Logs (Readable by authenticated users; written by service_role only)
+CREATE TABLE IF NOT EXISTS public.sync_logs (
+  connector_id TEXT PRIMARY KEY,
+  portal TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT '',
+  source_url TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL,
+  fetched_count INTEGER NOT NULL DEFAULT 0,
+  new_count INTEGER NOT NULL DEFAULT 0,
+  updated_count INTEGER NOT NULL DEFAULT 0,
+  message TEXT NOT NULL DEFAULT '',
+  synced_at TIMESTAMPTZ
+);
+
+ALTER TABLE public.sync_logs ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Authenticated users can read sync_logs" ON public.sync_logs;
+CREATE POLICY "Authenticated users can read sync_logs"
+  ON public.sync_logs
+  FOR SELECT
+  TO authenticated
+  USING (true);
+
+-- 3. Multi-Tenant Isolated User Workspaces (Strict per-user RLS: auth.uid() = user_id)
+CREATE TABLE IF NOT EXISTS public.user_workspaces (
+  user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  license_tier TEXT NOT NULL DEFAULT 'enterprise'
+    CHECK (license_tier IN ('startup', 'si', 'oem', 'enterprise')),
+  company_profile JSONB,
+  oem_profile JSONB,
+  custom_tenders JSONB NOT NULL DEFAULT '[]'::jsonb,
+  tracked_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+  custom_template JSONB,
+  maf_requests JSONB NOT NULL DEFAULT '[]'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.user_workspaces ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users can select own workspace" ON public.user_workspaces;
+CREATE POLICY "Users can select own workspace"
+  ON public.user_workspaces
+  FOR SELECT
+  TO authenticated
+  USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can insert own workspace" ON public.user_workspaces;
+CREATE POLICY "Users can insert own workspace"
+  ON public.user_workspaces
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can update own workspace" ON public.user_workspaces;
+CREATE POLICY "Users can update own workspace"
+  ON public.user_workspaces
+  FOR UPDATE
+  TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can delete own workspace" ON public.user_workspaces;
+CREATE POLICY "Users can delete own workspace"
+  ON public.user_workspaces
+  FOR DELETE
+  TO authenticated
+  USING (auth.uid() = user_id);
+
+-- Shared updated_at trigger
+CREATE OR REPLACE FUNCTION public.set_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_live_tenders_updated_at ON public.live_tenders;
+CREATE TRIGGER trg_live_tenders_updated_at
+  BEFORE UPDATE ON public.live_tenders
+  FOR EACH ROW
+  EXECUTE FUNCTION public.set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_user_workspaces_updated_at ON public.user_workspaces;
+CREATE TRIGGER trg_user_workspaces_updated_at
+  BEFORE UPDATE ON public.user_workspaces
+  FOR EACH ROW
+  EXECUTE FUNCTION public.set_updated_at();
