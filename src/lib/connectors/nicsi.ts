@@ -136,9 +136,9 @@ export const nicsiConnector: PortalConnector = {
   portal: "NICSI",
   name: "NICSI Active Tenders",
   sourceUrl: NICSI_URL,
-  async fetchTenders(): Promise<ConnectorResult> {
+  async fetchTenders(timeoutMs = 15000): Promise<ConnectorResult> {
     const syncedAt = new Date().toISOString();
-    const res = await fetchPortalHtml(NICSI_URL, 15000);
+    const res = await fetchPortalHtml(NICSI_URL, timeoutMs);
 
     if (!res.ok) {
       return {

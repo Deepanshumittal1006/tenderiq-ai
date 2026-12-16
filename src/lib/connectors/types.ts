@@ -37,5 +37,5 @@ export interface PortalConnector {
   portal: PortalName;
   name: string;
   sourceUrl: string;
-  fetchTenders(): Promise<ConnectorResult>;
+  fetchTenders(timeoutMs?: number): Promise<ConnectorResult>;
 }

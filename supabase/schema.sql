@@ -12,6 +12,10 @@ CREATE TABLE IF NOT EXISTS public.live_tenders (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE public.live_tenders ADD COLUMN IF NOT EXISTS reference_number TEXT;
+ALTER TABLE public.live_tenders ADD COLUMN IF NOT EXISTS source_url TEXT;
+ALTER TABLE public.live_tenders ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
 CREATE INDEX IF NOT EXISTS idx_live_tenders_portal ON public.live_tenders (portal);
 CREATE INDEX IF NOT EXISTS idx_live_tenders_updated_at ON public.live_tenders (updated_at DESC);
 
@@ -37,6 +41,13 @@ CREATE TABLE IF NOT EXISTS public.sync_logs (
   message TEXT NOT NULL DEFAULT '',
   synced_at TIMESTAMPTZ
 );
+
+ALTER TABLE public.sync_logs ADD COLUMN IF NOT EXISTS name TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.sync_logs ADD COLUMN IF NOT EXISTS source_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.sync_logs ADD COLUMN IF NOT EXISTS new_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE public.sync_logs ADD COLUMN IF NOT EXISTS updated_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE public.sync_logs ADD COLUMN IF NOT EXISTS message TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.sync_logs ADD COLUMN IF NOT EXISTS synced_at TIMESTAMPTZ;
 
 ALTER TABLE public.sync_logs ENABLE ROW LEVEL SECURITY;
 

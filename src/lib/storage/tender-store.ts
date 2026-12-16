@@ -134,6 +134,32 @@ const fileTenderStore: TenderRepository = {
   },
 };
 
+export class SupabaseStoreError extends Error {
+  readonly code: string;
+
+  constructor(op: string, code: string | undefined, rawMessage: string) {
+    const safeCode = code || "DB_ERR";
+    let hint = "Verify Supabase schema and service role credentials.";
+    if (safeCode === "42P01") {
+      hint = "Table missing — run supabase/schema.sql in Supabase SQL Editor.";
+    } else if (safeCode === "42501") {
+      hint =
+        "RLS blocked write — verify SUPABASE_SERVICE_ROLE_KEY is the service_role secret key.";
+    } else if (safeCode === "42703") {
+      hint = "Schema column mismatch — re-run supabase/schema.sql.";
+    } else if (safeCode === "23502") {
+      hint = "Missing required non-null column value.";
+    } else if (safeCode === "21000") {
+      hint = "Duplicate conflict key in upsert batch.";
+    } else if (/fetch failed|ENOTFOUND|ECONNREFUSED|Invalid URL/i.test(rawMessage)) {
+      hint = "Cannot reach Supabase URL — verify NEXT_PUBLIC_SUPABASE_URL.";
+    }
+    super(`Database write error (${safeCode}) during ${op}: ${hint}`);
+    this.name = "SupabaseStoreError";
+    this.code = safeCode;
+  }
+}
+
 function toLiveTenderRow(t: Tender) {
   return {
     id: t.id,
@@ -173,7 +199,15 @@ export const jsonTenderStore: TenderRepository = {
 
     if (tenders.length === 0) return;
 
-    const rows = tenders.map(toLiveTenderRow);
+    // Deduplicate by primary key `id` so PostgreSQL ON CONFLICT never hits 21000
+    const dedupedMap = new Map<string, ReturnType<typeof toLiveTenderRow>>();
+    for (const t of tenders) {
+      if (t && t.id) {
+        dedupedMap.set(t.id, toLiveTenderRow(t));
+      }
+    }
+    const rows = Array.from(dedupedMap.values());
+
     const chunkSize = 100;
     for (let i = 0; i < rows.length; i += chunkSize) {
       const chunk = rows.slice(i, i + chunkSize);
@@ -181,7 +215,15 @@ export const jsonTenderStore: TenderRepository = {
         .from("live_tenders")
         .upsert(chunk, { onConflict: "id" });
       if (error) {
-        throw new Error(`Supabase live_tenders upsert failed: ${error.message}`);
+        console.error(
+          `[tender-store] Supabase live_tenders upsert error (${error.code ?? "N/A"}):`,
+          error.message
+        );
+        throw new SupabaseStoreError(
+          "live_tenders upsert",
+          error.code,
+          error.message
+        );
       }
     }
   },
@@ -213,7 +255,15 @@ export const jsonTenderStore: TenderRepository = {
       .upsert(toLiveTenderRow(updated), { onConflict: "id" });
 
     if (error) {
-      throw new Error(`Supabase updateLiveTender failed: ${error.message}`);
+      console.error(
+        `[tender-store] Supabase updateLiveTender error (${error.code ?? "N/A"}):`,
+        error.message
+      );
+      throw new SupabaseStoreError(
+        "live_tenders update",
+        error.code,
+        error.message
+      );
     }
 
     return this.getLiveTenders();
@@ -225,7 +275,15 @@ export const jsonTenderStore: TenderRepository = {
 
     const { error } = await admin.from("live_tenders").delete().eq("id", id);
     if (error) {
-      throw new Error(`Supabase deleteLiveTender failed: ${error.message}`);
+      console.error(
+        `[tender-store] Supabase deleteLiveTender error (${error.code ?? "N/A"}):`,
+        error.message
+      );
+      throw new SupabaseStoreError(
+        "live_tenders delete",
+        error.code,
+        error.message
+      );
     }
 
     return this.getLiveTenders();
@@ -275,25 +333,50 @@ export const jsonTenderStore: TenderRepository = {
 
     if (logs.length === 0) return;
 
-    const rows = logs.map((l) => ({
-      connector_id: l.connectorId,
-      portal: l.portal,
-      name: l.name,
-      source_url: l.sourceUrl,
-      status: l.status,
-      fetched_count: l.fetchedCount,
-      new_count: l.newCount,
-      updated_count: l.updatedCount,
-      message: l.message,
-      synced_at: l.lastSyncedAt,
-    }));
+    const dedupedLogs = new Map<
+      string,
+      {
+        connector_id: PortalConnectorId;
+        portal: PortalName;
+        name: string;
+        source_url: string;
+        status: PortalSyncStatus;
+        fetched_count: number;
+        new_count: number;
+        updated_count: number;
+        message: string;
+        synced_at: string | null;
+      }
+    >();
+    for (const l of logs) {
+      dedupedLogs.set(l.connectorId, {
+        connector_id: l.connectorId,
+        portal: l.portal,
+        name: l.name,
+        source_url: l.sourceUrl,
+        status: l.status,
+        fetched_count: l.fetchedCount,
+        new_count: l.newCount,
+        updated_count: l.updatedCount,
+        message: l.message,
+        synced_at: l.lastSyncedAt,
+      });
+    }
 
     const { error } = await admin
       .from("sync_logs")
-      .upsert(rows, { onConflict: "connector_id" });
+      .upsert(Array.from(dedupedLogs.values()), { onConflict: "connector_id" });
 
     if (error) {
-      throw new Error(`Supabase sync_logs upsert failed: ${error.message}`);
+      console.error(
+        `[tender-store] Supabase sync_logs upsert error (${error.code ?? "N/A"}):`,
+        error.message
+      );
+      throw new SupabaseStoreError(
+        "sync_logs upsert",
+        error.code,
+        error.message
+      );
     }
   },
 };

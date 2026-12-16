@@ -7,7 +7,7 @@ import {
   detectCaptchaOrBotBlock,
   resolveUrl,
 } from "@/lib/connectors/http";
-import { ALL_CONNECTORS } from "@/lib/connectors";
+import { ALL_CONNECTORS, PORTAL_CONNECTORS } from "@/lib/connectors";
 import { negdConnector, parseNegdHtml } from "@/lib/connectors/negd";
 import { nicsiConnector, parseNicsiHtml } from "@/lib/connectors/nicsi";
 import { parseStpiHtml, stpiConnector } from "@/lib/connectors/stpi";
@@ -25,6 +25,7 @@ import {
 } from "@/types/tender";
 
 const PORTAL_TIMEOUT_MS = 45_000;
+const VERCEL_FAST_TIMEOUT_MS = 6_000;
 const GEM_MAX_BIDS = 30;
 const GEM_MAX_PAGES = 4;
 
@@ -266,6 +267,10 @@ async function crawlWithPlaywright(
   await validateAndResolveSafeUrl(target.url);
 
   const context = await browser.newContext({
+    locale: "en-IN",
+    extraHTTPHeaders: {
+      "Accept-Language": "en-IN,en;q=0.9",
+    },
     userAgent:
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
   });
@@ -273,18 +278,21 @@ async function crawlWithPlaywright(
   page.setDefaultTimeout(PORTAL_TIMEOUT_MS);
 
   try {
-    const response = await page.goto(target.url, {
-      waitUntil: "domcontentloaded",
-      timeout: PORTAL_TIMEOUT_MS,
-    });
+    const gotoTarget = async (urlToLoad: string) => {
+      const resp = await page.goto(urlToLoad, {
+        waitUntil: "domcontentloaded",
+        timeout: PORTAL_TIMEOUT_MS,
+      });
+      await page
+        .waitForSelector(target.waitSelector, { timeout: 8000 })
+        .catch(() => {});
+      await page
+        .waitForLoadState("networkidle", { timeout: 6000 })
+        .catch(() => {});
+      return resp;
+    };
 
-    await page
-      .waitForSelector(target.waitSelector, { timeout: 8000 })
-      .catch(() => {});
-    await page
-      .waitForLoadState("networkidle", { timeout: 6000 })
-      .catch(() => {});
-
+    let response = await gotoTarget(target.url);
     let html = await page.content();
     const status = response?.status() ?? 0;
 
@@ -305,6 +313,16 @@ async function crawlWithPlaywright(
       target.id === "gem"
         ? await crawlGemPaginated(page)
         : target.parse(html);
+
+    // Retry once on bidplus.gem.gov.in if initial render yielded 0 bids
+    if (target.id === "gem" && tenders.length === 0) {
+      await page.waitForTimeout(1500);
+      response = await gotoTarget(target.url);
+      html = await page.content();
+      if (!detectCaptchaOrBotBlock(response?.status() ?? 0, html)) {
+        tenders = await crawlGemPaginated(page);
+      }
+    }
 
     if (tenders.length === 0 && target.fallbackUrl) {
       await validateAndResolveSafeUrl(target.fallbackUrl);
@@ -406,6 +424,55 @@ export async function runHybridPortalSync(
       selectedIds && selectedIds.length > 0
         ? Array.from(new Set(selectedIds))
         : ALL_CONNECTORS.map((c) => c.id);
+
+    // On Vercel serverless (10s Hobby timeout), skip Playwright completely and run
+    // only fast Cheerio connectors in parallel with a strict 6-second timeout.
+    if (process.env.VERCEL === "1") {
+      const settled = await Promise.allSettled(
+        targetIds.map(async (id) => {
+          const connector = PORTAL_CONNECTORS[id];
+          const timeoutPromise = new Promise<ConnectorResult>((resolve) =>
+            setTimeout(
+              () =>
+                resolve({
+                  connectorId: id,
+                  portal: connector.portal,
+                  name: connector.name,
+                  sourceUrl: connector.sourceUrl,
+                  status: id === "gem" || id === "cppp" ? "captcha_protected" : "error",
+                  tenders: [],
+                  message:
+                    id === "gem" || id === "cppp"
+                      ? "CAPTCHA / Bot-Protected (Synced via 24x7 GitHub Actions Playwright Worker)"
+                      : "Portal timed out (>6s) on Vercel serverless; handled by background worker.",
+                  syncedAt: new Date().toISOString(),
+                }),
+              VERCEL_FAST_TIMEOUT_MS
+            )
+          );
+          return Promise.race([
+            connector.fetchTenders(VERCEL_FAST_TIMEOUT_MS),
+            timeoutPromise,
+          ]);
+        })
+      );
+
+      return settled.map((res, idx) => {
+        const id = targetIds[idx];
+        const connector = PORTAL_CONNECTORS[id];
+        if (res.status === "fulfilled") return res.value;
+        return {
+          connectorId: id,
+          portal: connector.portal,
+          name: connector.name,
+          sourceUrl: connector.sourceUrl,
+          status: "error",
+          tenders: [],
+          message: "Cheerio portal fetch failed.",
+          syncedAt: new Date().toISOString(),
+        };
+      });
+    }
 
     const results = new Map<PortalConnectorId, ConnectorResult>();
     const playwrightQueue: PlaywrightTargetConfig[] = [];

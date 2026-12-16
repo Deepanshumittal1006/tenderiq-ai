@@ -9,7 +9,10 @@ import {
   IngestFeedBodySchema,
   sanitizeFileName,
 } from "@/lib/security/validation";
-import { jsonTenderStore } from "@/lib/storage/tender-store";
+import {
+  SupabaseStoreError,
+  jsonTenderStore,
+} from "@/lib/storage/tender-store";
 import { mergeIncomingLiveTenders } from "@/lib/sync/dedup";
 import { OfficialDocument, PortalName } from "@/types/tender";
 
@@ -152,6 +155,9 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     console.error("[/api/ingest/feed] Error:", err);
+    if (err instanceof SupabaseStoreError) {
+      return NextResponse.json({ error: err.message }, { status: 500 });
+    }
     return NextResponse.json(
       { error: "Failed to ingest tender feed." },
       { status: 500 }

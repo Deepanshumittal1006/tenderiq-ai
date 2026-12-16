@@ -18,9 +18,9 @@ export const gemConnector: PortalConnector = {
   portal: "GeM",
   name: "GeM Public Bids",
   sourceUrl: GEM_BIDS_URL,
-  async fetchTenders(): Promise<ConnectorResult> {
+  async fetchTenders(timeoutMs = 15000): Promise<ConnectorResult> {
     const syncedAt = new Date().toISOString();
-    const res = await fetchPortalHtml(GEM_BIDS_URL, 15000);
+    const res = await fetchPortalHtml(GEM_BIDS_URL, timeoutMs);
 
     if (!res.ok || res.captchaOrBotBlocked) {
       return {
@@ -89,9 +89,9 @@ export const cpppConnector: PortalConnector = {
   portal: "CPPP",
   name: "CPPP / eTenders NIC",
   sourceUrl: CPPP_URL,
-  async fetchTenders(): Promise<ConnectorResult> {
+  async fetchTenders(timeoutMs = 15000): Promise<ConnectorResult> {
     const syncedAt = new Date().toISOString();
-    const res = await fetchPortalHtml(CPPP_URL, 15000);
+    const res = await fetchPortalHtml(CPPP_URL, timeoutMs);
 
     if (!res.ok || res.captchaOrBotBlocked) {
       return {

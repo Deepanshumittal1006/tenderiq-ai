@@ -139,9 +139,9 @@ export const negdConnector: PortalConnector = {
   portal: "NeGD",
   name: "NeGD (Digital India / MeitY)",
   sourceUrl: NEGD_URL,
-  async fetchTenders(): Promise<ConnectorResult> {
+  async fetchTenders(timeoutMs = 15000): Promise<ConnectorResult> {
     const syncedAt = new Date().toISOString();
-    const res = await fetchPortalHtml(NEGD_URL, 15000);
+    const res = await fetchPortalHtml(NEGD_URL, timeoutMs);
 
     if (!res.ok) {
       return {

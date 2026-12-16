@@ -128,9 +128,9 @@ export const stpiConnector: PortalConnector = {
   portal: "STPI",
   name: "STPI Tenders",
   sourceUrl: STPI_URL,
-  async fetchTenders(): Promise<ConnectorResult> {
+  async fetchTenders(timeoutMs = 15000): Promise<ConnectorResult> {
     const syncedAt = new Date().toISOString();
-    const res = await fetchPortalHtml(STPI_URL, 15000);
+    const res = await fetchPortalHtml(STPI_URL, timeoutMs);
 
     if (!res.ok) {
       return {

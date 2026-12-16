@@ -134,9 +134,9 @@ export const becilConnector: PortalConnector = {
   portal: "BECIL",
   name: "BECIL Tenders & EOIs",
   sourceUrl: BECIL_URL,
-  async fetchTenders(): Promise<ConnectorResult> {
+  async fetchTenders(timeoutMs = 15000): Promise<ConnectorResult> {
     const syncedAt = new Date().toISOString();
-    const res = await fetchPortalHtml(BECIL_URL, 15000);
+    const res = await fetchPortalHtml(BECIL_URL, timeoutMs);
 
     if (!res.ok) {
       return {
