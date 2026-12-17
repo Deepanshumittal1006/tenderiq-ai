@@ -32,7 +32,7 @@ export function parseStpiHtml(html: string): NormalizedLiveTender[] {
   const seen = new Set<string>();
 
   const rows = $(
-    "table tbody tr, .views-table tbody tr, .view-tenders .views-row"
+    "table tbody tr, .views-table tbody tr, .view-tenders .views-row, .view-content .views-row, .node--type-tender"
   ).toArray();
 
   for (const row of rows) {

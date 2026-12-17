@@ -25,7 +25,7 @@ import {
 } from "@/types/tender";
 
 const PORTAL_TIMEOUT_MS = 45_000;
-const VERCEL_FAST_TIMEOUT_MS = 6_000;
+const VERCEL_FAST_TIMEOUT_MS = 7_500;
 const GEM_MAX_BIDS = 30;
 const GEM_MAX_PAGES = 4;
 

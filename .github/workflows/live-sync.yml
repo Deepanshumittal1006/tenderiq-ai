@@ -2,8 +2,12 @@ name: Live Govt Portal Sync (Playwright)
 
 on:
   schedule:
-    - cron: "0 */2 * * *"
+    - cron: "0 * * * *"
   workflow_dispatch:
+
+concurrency:
+  group: live-sync
+  cancel-in-progress: true
 
 jobs:
   sync:

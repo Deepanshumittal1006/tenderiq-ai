@@ -11,7 +11,7 @@ try {
   // .env.local optional
 }
 
-const WATCH_INTERVAL_MS = 2 * 60 * 60 * 1000; // 2 hours
+const WATCH_INTERVAL_MS = 1 * 60 * 60 * 1000; // 1 hour
 const TARGET_INGEST_URL =
   process.env.INGEST_URL?.trim() ||
   process.env.INGEST_TARGET_URL?.trim() ||
@@ -22,6 +22,7 @@ const WORKER_TARGET_IDS: PortalConnectorId[] = [
   "negd",
   "stpi",
   "nicsi",
+  "cppp",
   "gem",
 ];
 
@@ -32,13 +33,24 @@ async function runSyncCycle(): Promise<void> {
 
   const results = await runHybridPortalSync(WORKER_TARGET_IDS);
   const allTenders: NormalizedLiveTender[] = [];
+  const seenKeys = new Set<string>();
   const portalLogs: PortalSyncLog[] = [];
 
   for (const r of results) {
-    console.log(
-      `  - ${r.portal}: status=${r.status}, fetched=${r.tenders.length} | ${r.message}`
+    const docCount = r.tenders.reduce(
+      (sum, t) => sum + t.officialDocuments.length,
+      0
     );
-    allTenders.push(...r.tenders);
+    console.log(
+      `  - ${r.portal}: status=${r.status}, fetched=${r.tenders.length}, docs=${docCount} | ${r.message}`
+    );
+    for (const tender of r.tenders) {
+      const key = `${tender.portal}:${(tender.referenceNumber || tender.title).toLowerCase()}`;
+      if (!seenKeys.has(key)) {
+        seenKeys.add(key);
+        allTenders.push(tender);
+      }
+    }
     portalLogs.push({
       connectorId: r.connectorId,
       portal: r.portal,
@@ -52,6 +64,10 @@ async function runSyncCycle(): Promise<void> {
       message: r.message,
     });
   }
+
+  console.log(
+    `  -> Combined deduplicated batch: ${allTenders.length} tender(s) across ${results.length} portal(s).`
+  );
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",

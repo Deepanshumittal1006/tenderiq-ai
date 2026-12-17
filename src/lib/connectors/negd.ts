@@ -31,9 +31,9 @@ export function parseNegdHtml(html: string): NormalizedLiveTender[] {
   const tenders: NormalizedLiveTender[] = [];
   const seen = new Set<string>();
 
-  // NeGD uses WordPress tables or post blocks inside .entry-content
+  // NeGD uses WordPress tables, file blocks, or post blocks inside .entry-content
   const containers = $(
-    ".entry-content table tbody tr, .entry-content table tr, .wp-block-table tr, main table tbody tr, main table tr, article, .tender-row"
+    ".entry-content table tbody tr, .entry-content table tr, .wp-block-table tr, main table tbody tr, main table tr, .wp-block-file, .tender-list li, article, .tender-row"
   ).toArray();
 
   for (const el of containers) {
