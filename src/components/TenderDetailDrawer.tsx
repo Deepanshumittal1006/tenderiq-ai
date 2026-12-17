@@ -56,6 +56,10 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Select } from "@/components/ui/select";
 import { BID_PIPELINE_META, BID_PIPELINE_STATUSES } from "@/lib/pipeline";
+import {
+  computeVaultDocStatus,
+  getVaultDaysToExpiry,
+} from "@/lib/document-vault";
 import { BidPipelineStatus, ParameterStatus } from "@/types/tender";
 import {
   Sheet,
@@ -132,6 +136,7 @@ export function TenderDetailDrawer() {
     analyzeLiveTender,
     pipelineEntries,
     updatePipelineEntry,
+    vaultDocuments,
   } = useTenderContext();
 
   const docsPdfInputRef = useRef<HTMLInputElement | null>(null);
@@ -1035,6 +1040,97 @@ export function TenderDetailDrawer() {
 
             {/* TAB 3: BID DOC PREP */}
             <TabsContent value="docs" className="space-y-5">
+              {/* Company Vault Readiness Strip */}
+              {(() => {
+                const items = vaultDocuments.map((doc) => ({
+                  doc,
+                  status: computeVaultDocStatus(doc),
+                  days: getVaultDaysToExpiry(doc.expiryDate),
+                }));
+                const readyCount = items.filter(
+                  (i) => i.status === "ready"
+                ).length;
+                const expiringItems = items.filter(
+                  (i) => i.status === "expiring_soon"
+                );
+                const expiredItems = items.filter(
+                  (i) => i.status === "expired"
+                );
+                const missingCount = items.filter(
+                  (i) => i.status === "missing"
+                ).length;
+
+                return (
+                  <div className="rounded-lg border border-[#E2E8F0] bg-white p-3.5 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h4 className="text-xs font-semibold uppercase tracking-wide text-[#0F172A]">
+                          Company Vault Readiness
+                        </h4>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#64748B]">
+                          <span>
+                            Ready:{" "}
+                            <strong className="font-mono text-[#0F766E]">
+                              {readyCount}
+                            </strong>
+                          </span>
+                          <span>·</span>
+                          <span>
+                            Expiring Soon:{" "}
+                            <strong className="font-mono text-[#92400E]">
+                              {expiringItems.length}
+                            </strong>
+                          </span>
+                          <span>·</span>
+                          <span>
+                            Expired / Missing:{" "}
+                            <strong className="font-mono text-[#991B1B]">
+                              {expiredItems.length + missingCount}
+                            </strong>
+                          </span>
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-7 text-[11px]"
+                        onClick={() => {
+                          setSelectedTenderId(null);
+                          setEdition("bidder");
+                          setActiveNav("company-profile");
+                        }}
+                      >
+                        <UserCog className="h-3 w-3 text-[#0F766E]" />
+                        Open Document Vault
+                      </Button>
+                    </div>
+
+                    {(expiredItems.length > 0 || expiringItems.length > 0) && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {expiredItems.map(({ doc }) => (
+                          <span
+                            key={doc.id}
+                            className="inline-flex items-center rounded border border-[#FECACA] bg-[#FEF2F2] px-2 py-0.5 text-[11px] font-medium text-[#991B1B]"
+                          >
+                            {doc.name} expired — renew before bidding
+                          </span>
+                        ))}
+                        {expiringItems.map(({ doc, days }) => (
+                          <span
+                            key={doc.id}
+                            className="inline-flex items-center rounded border border-[#FDE68A] bg-[#FFFBEB] px-2 py-0.5 text-[11px] font-medium text-[#92400E]"
+                          >
+                            {doc.name} expires in {days ?? 0} day
+                            {days === 1 ? "" : "s"} — renew before bidding
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
               {/* Official Govt-Released Tender Documents */}
               <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">

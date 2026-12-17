@@ -393,3 +393,28 @@ export interface BidPipelineEntry {
   note: string;
   updatedAt: string;
 }
+
+export type VaultDocumentStatus =
+  | "missing"
+  | "ready"
+  | "expiring_soon"
+  | "expired";
+
+export type VaultDocumentCategory =
+  | "Registration"
+  | "Financial"
+  | "Certification"
+  | "Experience"
+  | "Declaration";
+
+export interface VaultDocumentItem {
+  id: string;
+  name: string;
+  category: VaultDocumentCategory;
+  docNumber: string;
+  issueDate: string;
+  expiryDate: string;
+  hasFile: boolean;
+  note: string;
+  updatedAt: string;
+}

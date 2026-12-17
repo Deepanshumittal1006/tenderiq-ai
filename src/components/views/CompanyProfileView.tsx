@@ -1,9 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { CheckCircle2, FileSpreadsheet, Plus, Trash2, Upload } from "lucide-react";
+import { CheckCircle2, FileSpreadsheet, FolderCheck, Plus, Trash2, Upload } from "lucide-react";
 import { useTenderContext } from "@/context/TenderContext";
 import { parseCustomTemplateFile } from "@/lib/custom-template";
+import {
+  computeVaultDocStatus,
+  VAULT_STATUS_META,
+} from "@/lib/document-vault";
 import { PROFILE_PRESETS } from "@/data/presets";
 import {
   CertificationName,
@@ -14,6 +18,7 @@ import {
   WorkOrder,
 } from "@/types/tender";
 import { formatINRFromLakhs, getCompanyAgeYears } from "@/lib/formatters";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -65,6 +70,8 @@ export function CompanyProfileView() {
     customTemplates,
     addCustomTemplate,
     removeCustomTemplate,
+    vaultDocuments,
+    updateVaultDocument,
   } = useTenderContext();
 
   const templateFileRef = useRef<HTMLInputElement | null>(null);
@@ -823,6 +830,170 @@ export function CompanyProfileView() {
           </div>
         )}
       </Card>
+
+      {/* Compliance Document Vault & Expiry Tracker */}
+      {(() => {
+        const vaultWithStatus = vaultDocuments.map((doc) => ({
+          doc,
+          status: computeVaultDocStatus(doc),
+        }));
+        const readyCount = vaultWithStatus.filter(
+          (i) => i.status === "ready"
+        ).length;
+        const expiringCount = vaultWithStatus.filter(
+          (i) => i.status === "expiring_soon"
+        ).length;
+        const expiredCount = vaultWithStatus.filter(
+          (i) => i.status === "expired"
+        ).length;
+        const missingCount = vaultWithStatus.filter(
+          (i) => i.status === "missing"
+        ).length;
+
+        return (
+          <Card id="document-vault" className="p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]">
+                  <FolderCheck className="h-4 w-4 text-[#0F766E]" />
+                  Compliance Document Vault &amp; Expiry Tracker
+                </h3>
+                <p className="mt-0.5 text-xs text-[#64748B]">
+                  Track standard Indian govt tender certificates, reference numbers, and 30-day renewal alerts.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <Badge className={VAULT_STATUS_META.ready.badgeClass}>
+                  Ready: {readyCount}
+                </Badge>
+                <Badge className={VAULT_STATUS_META.expiring_soon.badgeClass}>
+                  Expiring Soon (≤30d): {expiringCount}
+                </Badge>
+                <Badge className={VAULT_STATUS_META.expired.badgeClass}>
+                  Expired: {expiredCount}
+                </Badge>
+                <Badge className={VAULT_STATUS_META.missing.badgeClass}>
+                  Missing: {missingCount}
+                </Badge>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto rounded-md border border-[#E2E8F0]">
+              <table className="w-full min-w-[760px] text-left text-xs">
+                <thead className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
+                  <tr>
+                    <th className="px-3 py-2">Document</th>
+                    <th className="px-3 py-2">Category</th>
+                    <th className="px-3 py-2">Status</th>
+                    <th className="px-3 py-2">Ref / Doc No.</th>
+                    <th className="px-3 py-2">Expiry Date</th>
+                    <th className="px-3 py-2">Note</th>
+                    <th className="px-3 py-2 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F1F5F9] bg-white">
+                  {vaultWithStatus.map(({ doc, status }) => {
+                    const meta = VAULT_STATUS_META[status];
+                    const isMarked =
+                      doc.hasFile ||
+                      doc.docNumber.trim().length > 0 ||
+                      doc.issueDate.trim().length > 0;
+                    return (
+                      <tr key={doc.id} className="align-middle">
+                        <td className="px-3 py-2 font-medium text-[#0F172A]">
+                          {doc.name}
+                        </td>
+                        <td className="px-3 py-2 text-[#64748B]">
+                          {doc.category}
+                        </td>
+                        <td className="px-3 py-2">
+                          <Badge className={meta.badgeClass}>
+                            {meta.label}
+                          </Badge>
+                        </td>
+                        <td className="px-2 py-1.5">
+                          <Input
+                            value={doc.docNumber}
+                            onChange={(e) =>
+                              updateVaultDocument(doc.id, {
+                                docNumber: e.target.value,
+                              })
+                            }
+                            placeholder="Ref / Cert No."
+                            className="h-8 w-36 text-xs bg-[#F8FAFC]"
+                          />
+                        </td>
+                        <td className="px-2 py-1.5">
+                          <Input
+                            type="date"
+                            value={doc.expiryDate}
+                            onChange={(e) =>
+                              updateVaultDocument(doc.id, {
+                                expiryDate: e.target.value,
+                              })
+                            }
+                            className="h-8 w-36 text-xs bg-[#F8FAFC]"
+                          />
+                        </td>
+                        <td className="px-2 py-1.5">
+                          <Input
+                            value={doc.note}
+                            onChange={(e) =>
+                              updateVaultDocument(doc.id, {
+                                note: e.target.value,
+                              })
+                            }
+                            placeholder="Optional note"
+                            className="h-8 w-40 text-xs bg-[#F8FAFC]"
+                          />
+                        </td>
+                        <td className="px-3 py-1.5 text-right">
+                          {isMarked ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-7 text-[11px]"
+                              onClick={() =>
+                                updateVaultDocument(doc.id, {
+                                  hasFile: false,
+                                  docNumber: "",
+                                  issueDate: "",
+                                  expiryDate: "",
+                                  note: "",
+                                })
+                              }
+                            >
+                              Clear
+                            </Button>
+                          ) : (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-7 text-[11px] border-[#99F6E4] bg-[#F0FDFA] text-[#0F766E] hover:bg-[#CCFBF1]"
+                              onClick={() =>
+                                updateVaultDocument(doc.id, {
+                                  hasFile: true,
+                                  issueDate: new Date()
+                                    .toISOString()
+                                    .slice(0, 10),
+                                })
+                              }
+                            >
+                              Mark Ready
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        );
+      })()}
     </div>
   );
 }

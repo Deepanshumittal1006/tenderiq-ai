@@ -21,6 +21,7 @@ import {
   PortalConnectorId,
   PortalSyncLog,
   Tender,
+  VaultDocumentItem,
 } from "@/types/tender";
 import {
   MafRequest,
@@ -34,6 +35,7 @@ import {
 import { DEFAULT_STARTUP_PROFILE } from "@/data/presets";
 import { DEFAULT_OEM_PROFILE, INITIAL_MAF_REQUESTS } from "@/data/oem-presets";
 import { MOCK_TENDERS } from "@/data/mock-tenders";
+import { DEFAULT_VAULT_DOCUMENTS } from "@/lib/document-vault";
 import {
   evaluateTenderEligibility,
   getAverageTurnoverLakhs,
@@ -161,6 +163,8 @@ interface TenderContextValue {
     tenderId: string,
     patch: Partial<BidPipelineEntry>
   ) => void;
+  vaultDocuments: VaultDocumentItem[];
+  updateVaultDocument: (id: string, patch: Partial<VaultDocumentItem>) => void;
 }
 
 const EDITION_STORAGE_KEY = "tenderiq_workspace_edition_v1";
@@ -175,6 +179,7 @@ const CUSTOM_TEMPLATES_STORAGE_KEY = "tenderiq_custom_templates_v1";
 const CUSTOM_ANSWERS_STORAGE_KEY = "tenderiq_custom_answers_v1";
 const ALERT_PREFS_STORAGE_KEY = "tenderiq_alert_preferences_v1";
 const PIPELINE_STORAGE_KEY = "tenderiq_pipeline_entries_v1";
+const DOCUMENT_VAULT_STORAGE_KEY = "tenderiq_document_vault_v1";
 
 const DEFAULT_ALERT_PREFS: AlertPreferences = {
   emailAlertsEnabled: false,
@@ -307,6 +312,12 @@ const customTemplatesStore = createLocalStorageStore<CustomTemplate[]>(
   (v): v is CustomTemplate[] => Array.isArray(v)
 );
 
+const vaultDocumentsStore = createLocalStorageStore<VaultDocumentItem[]>(
+  DOCUMENT_VAULT_STORAGE_KEY,
+  DEFAULT_VAULT_DOCUMENTS,
+  (v): v is VaultDocumentItem[] => Array.isArray(v)
+);
+
 const pipelineStore = createLocalStorageStore<
   Record<string, BidPipelineEntry>
 >(
@@ -430,6 +441,7 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
               customTemplates?: CustomTemplate[];
               customAnswersMap?: Record<string, CustomTemplateAnswer[]>;
               pipelineEntries?: Record<string, BidPipelineEntry>;
+              vaultDocuments?: VaultDocumentItem[];
             } | null;
             mafRequests?: MafRequest[] | null;
             alertPreferences?: Partial<AlertPreferences> | null;
@@ -483,6 +495,9 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
           if (ws.customTemplate.pipelineEntries) {
             pipelineStore.setValue(ws.customTemplate.pipelineEntries);
           }
+          if (Array.isArray(ws.customTemplate.vaultDocuments)) {
+            vaultDocumentsStore.setValue(ws.customTemplate.vaultDocuments);
+          }
         }
         if (ws.alertPreferences && typeof ws.alertPreferences === "object") {
           alertPrefsStore.setValue({
@@ -527,6 +542,7 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
             customTemplates: customTemplatesStore.getSnapshot(),
             customAnswersMap: customAnswersStore.getSnapshot(),
             pipelineEntries: pipelineStore.getSnapshot(),
+            vaultDocuments: vaultDocumentsStore.getSnapshot(),
           },
           alertPreferences: alertPrefsStore.getSnapshot(),
         }),
@@ -627,6 +643,30 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
         updatedAt: new Date().toISOString(),
       };
       pipelineStore.setValue({ ...current, [tenderId]: next });
+      scheduleWorkspaceSync();
+    },
+    [scheduleWorkspaceSync]
+  );
+
+  const vaultDocuments = useSyncExternalStore(
+    vaultDocumentsStore.subscribe,
+    vaultDocumentsStore.getSnapshot,
+    vaultDocumentsStore.getServerSnapshot
+  );
+
+  const updateVaultDocument = useCallback(
+    (id: string, patch: Partial<VaultDocumentItem>) => {
+      const current = vaultDocumentsStore.getSnapshot();
+      const next = current.map((doc) =>
+        doc.id === id
+          ? {
+              ...doc,
+              ...patch,
+              updatedAt: new Date().toISOString(),
+            }
+          : doc
+      );
+      vaultDocumentsStore.setValue(next);
       scheduleWorkspaceSync();
     },
     [scheduleWorkspaceSync]
@@ -1009,6 +1049,8 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
         updateAlertPreferences,
         pipelineEntries,
         updatePipelineEntry,
+        vaultDocuments,
+        updateVaultDocument,
       }}
     >
       {children}
