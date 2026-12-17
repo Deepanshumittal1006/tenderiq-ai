@@ -119,22 +119,36 @@ export function TenderCard({ item }: { item: EvaluatedTender }) {
 
         <div className="flex items-center gap-2.5">
           <ClassificationBadge code={evaluation.classification} />
-          <div className="flex items-center gap-2 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1">
+          <div
+            className={cn(
+              "flex items-center gap-2 rounded-md border px-2.5 py-1",
+              isClosed
+                ? "border-[#E2E8F0] bg-[#F1F5F9]/70 opacity-75"
+                : "border-[#E2E8F0] bg-[#F8FAFC]"
+            )}
+          >
             <span className="text-[11px] font-medium text-[#64748B]">
-              Readiness
+              {isClosed ? "Closed" : "Readiness"}
             </span>
-            <span className="font-mono text-xs font-semibold text-[#0F172A] tabular-nums">
+            <span
+              className={cn(
+                "font-mono text-xs font-semibold tabular-nums",
+                isClosed ? "text-[#64748B]" : "text-[#0F172A]"
+              )}
+            >
               {evaluation.readinessScore}/100
             </span>
             <Progress
               value={evaluation.readinessScore}
               className="w-12 h-1.5 hidden sm:block"
               indicatorClassName={
-                evaluation.readinessScore >= 75
-                  ? "bg-[#0F766E]"
-                  : evaluation.readinessScore >= 50
-                    ? "bg-[#D97706]"
-                    : "bg-[#DC2626]"
+                isClosed
+                  ? "bg-[#94A3B8]"
+                  : evaluation.readinessScore >= 75
+                    ? "bg-[#0F766E]"
+                    : evaluation.readinessScore >= 50
+                      ? "bg-[#D97706]"
+                      : "bg-[#DC2626]"
               }
             />
           </div>

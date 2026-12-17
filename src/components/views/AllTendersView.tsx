@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { useTenderContext } from "@/context/TenderContext";
+import { getDaysRemaining } from "@/lib/formatters";
 import {
   DateFilterState,
   INITIAL_DATE_FILTER,
@@ -35,10 +36,18 @@ export function AllTendersView() {
   const [dateFilter, setDateFilter] =
     useState<DateFilterState>(INITIAL_DATE_FILTER);
   const [sourceFilter, setSourceFilter] = useState<TenderSourceFilter>("ALL");
+  const [hideClosed, setHideClosed] = useState(true);
+  const [sortBy, setSortBy] = useState<"score" | "deadline" | "published">(
+    "score"
+  );
 
   const filtered = useMemo(() => {
     const q = globalSearch.trim().toLowerCase();
-    return evaluatedTenders.filter(({ tender, evaluation }) => {
+    const list = evaluatedTenders.filter(({ tender, evaluation }) => {
+      if (hideClosed) {
+        const days = getDaysRemaining(tender.deadlineDate);
+        if (days !== null && days < 0) return false;
+      }
       if (q) {
         const hay =
           `${tender.title} ${tender.tenderNumber} ${tender.department} ${tender.domain} ${tender.portal}`.toLowerCase();
@@ -52,14 +61,32 @@ export function AllTendersView() {
       if (!matchesSourceFilter(tender, sourceFilter)) return false;
       return true;
     });
+
+    return [...list].sort((a, b) => {
+      if (sortBy === "deadline") {
+        if (!a.tender.deadlineDate && !b.tender.deadlineDate) return 0;
+        if (!a.tender.deadlineDate) return 1;
+        if (!b.tender.deadlineDate) return -1;
+        return a.tender.deadlineDate.localeCompare(b.tender.deadlineDate);
+      }
+      if (sortBy === "published") {
+        if (!a.tender.publishedDate && !b.tender.publishedDate) return 0;
+        if (!a.tender.publishedDate) return 1;
+        if (!b.tender.publishedDate) return -1;
+        return b.tender.publishedDate.localeCompare(a.tender.publishedDate);
+      }
+      return b.evaluation.readinessScore - a.evaluation.readinessScore;
+    });
   }, [
     evaluatedTenders,
+    hideClosed,
     globalSearch,
     portalFilter,
     domainFilter,
     classFilter,
     dateFilter,
     sourceFilter,
+    sortBy,
   ]);
 
   const sourceCounts = useMemo(() => {
@@ -91,6 +118,8 @@ export function AllTendersView() {
     domainFilter !== "ALL" ||
     classFilter !== "ALL" ||
     sourceFilter !== "ALL" ||
+    !hideClosed ||
+    sortBy !== "score" ||
     dateFilter.preset !== "ALL" ||
     Boolean(dateFilter.fromDate) ||
     Boolean(dateFilter.toDate);
@@ -101,8 +130,7 @@ export function AllTendersView() {
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-2">
         <div className="text-xs text-[#64748B]">
           Showing <strong className="text-[#0F172A]">{filtered.length}</strong>{" "}
-          of {evaluatedTenders.length} multi-portal tenders (including S7
-          ineligible edge cases)
+          of {evaluatedTenders.length} tenders
         </div>
         <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono">
           {(
@@ -187,6 +215,39 @@ export function AllTendersView() {
             </Select>
           </div>
 
+          <div className="w-full sm:w-48">
+            <Select
+              aria-label="Sort tenders"
+              value={sortBy}
+              onChange={(e) =>
+                setSortBy(
+                  e.target.value as "score" | "deadline" | "published"
+                )
+              }
+            >
+              <option value="score">Sort: Readiness Score</option>
+              <option value="deadline">Sort: Deadline Soonest</option>
+              <option value="published">Sort: Newest Published</option>
+            </Select>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setHideClosed((prev) => !prev)}
+            className={`inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors cursor-pointer ${
+              hideClosed
+                ? "border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]"
+                : "border-[#E2E8F0] bg-white text-[#64748B] hover:border-[#CBD5E1]"
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                hideClosed ? "bg-[#0F766E]" : "bg-[#94A3B8]"
+              }`}
+            />
+            Hide Closed
+          </button>
+
           {hasFilters && (
             <Button
               variant="ghost"
@@ -196,6 +257,8 @@ export function AllTendersView() {
                 setDomainFilter("ALL");
                 setClassFilter("ALL");
                 setSourceFilter("ALL");
+                setHideClosed(true);
+                setSortBy("score");
                 setDateFilter(INITIAL_DATE_FILTER);
               }}
             >
