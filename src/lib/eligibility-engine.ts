@@ -278,9 +278,14 @@ export function evaluateTenderEligibility(
   let p11Status: ParameterEvaluation["status"] = "PASS";
   let p11Summary = "Pan-India remote / onsite delivery allowed.";
   if (req.requiredStateOffice) {
-    if (profile.statePresence.includes(req.requiredStateOffice)) {
+    if (
+      profile.statePresence.includes("Pan-India") ||
+      profile.statePresence.includes(req.requiredStateOffice)
+    ) {
       p11Status = "PASS";
-      p11Summary = `Existing operational presence in ${req.requiredStateOffice}.`;
+      p11Summary = profile.statePresence.includes("Pan-India")
+        ? `Pan-India office coverage satisfies ${req.requiredStateOffice} presence.`
+        : `Existing operational presence in ${req.requiredStateOffice}.`;
     } else if (req.officePostAwardAllowed) {
       p11Status = "CONDITIONAL";
       p11Summary = `Office in ${req.requiredStateOffice} required within 30 days of award (undertaking needed).`;

@@ -91,6 +91,17 @@ export interface CompanyProfile {
   founderExperienceYears: number;
   founderCredentials: string;
   statePresence: string[];
+  // Optional Indian Govt PQ fields (backward-compatible)
+  totalEmployees?: number;
+  certifiedEngineers?: number;
+  gemRegistered?: boolean;
+  cpppRegistered?: boolean;
+  epfoEsicRegistered?: boolean;
+  nsicRegistered?: boolean;
+  nonBlacklisted?: boolean;
+  netWorthLakhs?: number;
+  profitableYearsCount?: 0 | 1 | 2 | 3;
+  preferredDomains?: string[];
 }
 
 export interface BOQItem {

@@ -51,12 +51,37 @@ const ALL_OEMS = [
 ];
 
 const ALL_STATES = [
+  "Pan-India",
   "Karnataka",
   "Maharashtra",
   "Delhi",
   "Telangana",
   "Gujarat",
   "Tamil Nadu",
+  "Uttar Pradesh",
+  "Haryana",
+  "Rajasthan",
+  "Madhya Pradesh",
+  "West Bengal",
+  "Assam",
+  "Kerala",
+  "Punjab",
+  "Odisha",
+  "Bihar",
+  "Uttarakhand",
+  "Jharkhand",
+  "Andhra Pradesh",
+  "Goa",
+];
+
+const PREFERRED_DOMAINS = [
+  "Cybersecurity & SOC",
+  "IT Infra & HCI",
+  "Networking",
+  "CCTV & Surveillance",
+  "Cloud & Data Center",
+  "e-Governance & Software",
+  "Manpower & FMS",
 ];
 
 export function CompanyProfileView() {
@@ -126,6 +151,16 @@ export function CompanyProfileView() {
     });
   };
 
+  const togglePreferredDomain = (domain: string) => {
+    const current = companyProfile.preferredDomains ?? [];
+    const exists = current.includes(domain);
+    patch({
+      preferredDomains: exists
+        ? current.filter((d) => d !== domain)
+        : [...current, domain],
+    });
+  };
+
   const addWorkOrder = () => {
     if (!newWoTitle.trim()) return;
     const wo: WorkOrder = {
@@ -158,7 +193,8 @@ export function CompanyProfileView() {
               Live Eligibility Engine Synced (Saved in localStorage)
             </div>
             <p className="mt-0.5 text-xs text-[#64748B]">
-              Any change below immediately recalculates all 10 tenders:{" "}
+              Any change below immediately recalculates all{" "}
+              {evaluatedTenders.length} tenders:{" "}
               <strong className="text-[#0F766E]">
                 {eligibleCount} Eligible (S1–S5)
               </strong>{" "}
@@ -491,6 +527,51 @@ export function CompanyProfileView() {
             </div>
           </div>
 
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-medium text-[#334155]">
+                Net Worth (₹ L)
+              </label>
+              <Input
+                type="number"
+                placeholder="e.g. 120"
+                className="mt-1 tabular-nums"
+                value={companyProfile.netWorthLakhs ?? ""}
+                onChange={(e) =>
+                  patch({
+                    netWorthLakhs:
+                      e.target.value === ""
+                        ? undefined
+                        : Number(e.target.value) || 0,
+                  })
+                }
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-[#334155]">
+                Profitable FYs (0–3)
+              </label>
+              <Select
+                className="mt-1"
+                value={String(companyProfile.profitableYearsCount ?? 3)}
+                onChange={(e) =>
+                  patch({
+                    profitableYearsCount: Number(e.target.value) as
+                      | 0
+                      | 1
+                      | 2
+                      | 3,
+                  })
+                }
+              >
+                <option value="3">3 of last 3 FYs</option>
+                <option value="2">2 of last 3 FYs</option>
+                <option value="1">1 of last 3 FYs</option>
+                <option value="0">0 (Startup / Loss)</option>
+              </Select>
+            </div>
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2">
             <span className="text-xs text-[#334155]">
               Profitable / Positive Net Worth (Latest CA Balance Sheet)
@@ -538,6 +619,142 @@ export function CompanyProfileView() {
                 );
               })}
             </div>
+          </div>
+        </Card>
+      </div>
+
+      {/* Team Strength, Portal Registrations & Preferred Domains */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <Card className="p-5 space-y-4">
+          <div>
+            <h3 className="text-sm font-semibold text-[#0F172A]">
+              Team Strength &amp; Technical Manpower
+            </h3>
+            <p className="mt-0.5 text-xs text-[#64748B]">
+              Used by FMS, SOC, and Manpower PQ evaluations.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-medium text-[#334155]">
+                Total Employees on Payroll
+              </label>
+              <Input
+                type="number"
+                min={0}
+                placeholder="e.g. 25"
+                className="mt-1 tabular-nums"
+                value={companyProfile.totalEmployees ?? ""}
+                onChange={(e) =>
+                  patch({
+                    totalEmployees:
+                      e.target.value === ""
+                        ? undefined
+                        : Math.max(0, Number(e.target.value) || 0),
+                  })
+                }
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-[#334155]">
+                Certified Engineers (CEH / CISSP / CCNP)
+              </label>
+              <Input
+                type="number"
+                min={0}
+                placeholder="e.g. 8"
+                className="mt-1 tabular-nums"
+                value={companyProfile.certifiedEngineers ?? ""}
+                onChange={(e) =>
+                  patch({
+                    certifiedEngineers:
+                      e.target.value === ""
+                        ? undefined
+                        : Math.max(0, Number(e.target.value) || 0),
+                  })
+                }
+              />
+            </div>
+          </div>
+
+          <div className="pt-1">
+            <label className="text-xs font-medium text-[#334155]">
+              Preferred Tender Domains
+            </label>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {PREFERRED_DOMAINS.map((domain) => {
+                const active = (companyProfile.preferredDomains ?? []).includes(
+                  domain
+                );
+                return (
+                  <button
+                    key={domain}
+                    type="button"
+                    onClick={() => togglePreferredDomain(domain)}
+                    className={cn(
+                      "rounded-md border px-2.5 py-1 text-xs transition-colors cursor-pointer",
+                      active
+                        ? "border-[#0F766E] bg-[#F0FDFA] text-[#0F766E] font-medium"
+                        : "border-[#E2E8F0] bg-white text-[#64748B] hover:border-[#CBD5E1]"
+                    )}
+                  >
+                    {domain}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </Card>
+
+        <Card className="p-5 space-y-3">
+          <div>
+            <h3 className="text-sm font-semibold text-[#0F172A]">
+              Portal &amp; Statutory Registrations
+            </h3>
+            <p className="mt-0.5 text-xs text-[#64748B]">
+              Mandatory seller &amp; statutory compliance flags for GeM / CPPP bids.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                { key: "gemRegistered", label: "GeM Seller", defaultVal: false },
+                {
+                  key: "cpppRegistered",
+                  label: "CPPP / eProcure",
+                  defaultVal: false,
+                },
+                {
+                  key: "epfoEsicRegistered",
+                  label: "EPFO / ESIC",
+                  defaultVal: false,
+                },
+                { key: "nsicRegistered", label: "NSIC", defaultVal: false },
+                {
+                  key: "nonBlacklisted",
+                  label: "Non-Blacklisted",
+                  defaultVal: true,
+                },
+              ] as const
+            ).map((item) => {
+              const active = companyProfile[item.key] ?? item.defaultVal;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => patch({ [item.key]: !active })}
+                  className={cn(
+                    "rounded-md border px-3 py-1.5 text-xs transition-colors cursor-pointer",
+                    active
+                      ? "border-[#0F766E] bg-[#F0FDFA] text-[#0F766E] font-medium"
+                      : "border-[#E2E8F0] bg-white text-[#64748B] hover:border-[#CBD5E1]"
+                  )}
+                >
+                  {active ? "✓ " : ""}
+                  {item.label}
+                </button>
+              );
+            })}
           </div>
         </Card>
       </div>
@@ -692,20 +909,30 @@ export function CompanyProfileView() {
             </Select>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Input
-              type="number"
-              min={0}
-              placeholder="₹ L"
-              title="Value in ₹ Lakhs"
-              value={newWoValue}
-              onChange={(e) => setNewWoValue(e.target.value)}
-            />
-            <Input
-              type="number"
-              placeholder="Year"
-              value={newWoYear}
-              onChange={(e) => setNewWoYear(e.target.value)}
-            />
+            <div>
+              <label className="block text-[10px] font-medium text-[#64748B] mb-0.5">
+                Value (₹ L)
+              </label>
+              <Input
+                type="number"
+                min={0}
+                placeholder="Value (₹ L)"
+                title="Value in ₹ Lakhs"
+                value={newWoValue}
+                onChange={(e) => setNewWoValue(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] font-medium text-[#64748B] mb-0.5">
+                Year
+              </label>
+              <Input
+                type="number"
+                placeholder="Year"
+                value={newWoYear}
+                onChange={(e) => setNewWoYear(e.target.value)}
+              />
+            </div>
           </div>
           <div>
             <Button
@@ -898,10 +1125,53 @@ export function CompanyProfileView() {
                       doc.hasFile ||
                       doc.docNumber.trim().length > 0 ||
                       doc.issueDate.trim().length > 0;
+
+                    let profileSyncNum = "";
+                    if (
+                      doc.id === "vault-dpiit" &&
+                      companyProfile.dpiitRegistered &&
+                      companyProfile.dpiitNumber.trim()
+                    ) {
+                      profileSyncNum = companyProfile.dpiitNumber.trim();
+                    } else if (
+                      doc.id === "vault-udyam" &&
+                      companyProfile.udyamRegistered &&
+                      companyProfile.udyamNumber.trim()
+                    ) {
+                      profileSyncNum = companyProfile.udyamNumber.trim();
+                    } else if (
+                      doc.id === "vault-iso-9001" &&
+                      companyProfile.certifications.includes("ISO 9001")
+                    ) {
+                      profileSyncNum = "ISO 9001 (Profile Active)";
+                    } else if (
+                      doc.id === "vault-iso-27001" &&
+                      companyProfile.certifications.includes("ISO 27001")
+                    ) {
+                      profileSyncNum = "ISO 27001 (Profile Active)";
+                    }
+
                     return (
                       <tr key={doc.id} className="align-middle">
                         <td className="px-3 py-2 font-medium text-[#0F172A]">
-                          {doc.name}
+                          <div>{doc.name}</div>
+                          {profileSyncNum && !isMarked && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateVaultDocument(doc.id, {
+                                  hasFile: true,
+                                  docNumber: profileSyncNum,
+                                  issueDate: new Date()
+                                    .toISOString()
+                                    .slice(0, 10),
+                                })
+                              }
+                              className="mt-0.5 text-[10px] font-medium text-[#0F766E] hover:underline cursor-pointer"
+                            >
+                              Sync from Profile ({profileSyncNum})
+                            </button>
+                          )}
                         </td>
                         <td className="px-3 py-2 text-[#64748B]">
                           {doc.category}
@@ -919,7 +1189,7 @@ export function CompanyProfileView() {
                                 docNumber: e.target.value,
                               })
                             }
-                            placeholder="Ref / Cert No."
+                            placeholder={profileSyncNum || "Ref / Cert No."}
                             className="h-8 w-36 text-xs bg-[#F8FAFC]"
                           />
                         </td>
