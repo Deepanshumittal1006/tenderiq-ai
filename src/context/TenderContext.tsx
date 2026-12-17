@@ -56,6 +56,14 @@ export type NavSection =
 
 export type OemNavSection = "oem-radar" | "oem-catalog" | "oem-maf";
 
+export type DrawerTab =
+  | "summary"
+  | "synopsis"
+  | "eligibility"
+  | "docs"
+  | "updates"
+  | "oem-match";
+
 export interface EvaluatedTender {
   tender: Tender;
   evaluation: EligibilityResult;
@@ -117,6 +125,9 @@ interface TenderContextValue {
   toggleTrackTender: (tenderId: string) => void;
   selectedTenderId: string | null;
   setSelectedTenderId: (id: string | null) => void;
+  selectedDrawerTab: DrawerTab | null;
+  setSelectedDrawerTab: (tab: DrawerTab | null) => void;
+  openTenderTab: (id: string, tab?: DrawerTab) => void;
   selectedItem: EvaluatedTender | null;
   selectedOemItem: EvaluatedOemTender | null;
   globalSearch: string;
@@ -310,7 +321,20 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
     "startup-opportunities"
   );
   const [oemNav, setOemNav] = useState<OemNavSection>("oem-radar");
-  const [selectedTenderId, setSelectedTenderId] = useState<string | null>(null);
+  const [selectedTenderId, setSelectedTenderIdState] = useState<string | null>(
+    null
+  );
+  const [selectedDrawerTab, setSelectedDrawerTab] = useState<DrawerTab | null>(
+    null
+  );
+  const setSelectedTenderId = useCallback((id: string | null) => {
+    setSelectedDrawerTab(null);
+    setSelectedTenderIdState(id);
+  }, []);
+  const openTenderTab = useCallback((id: string, tab?: DrawerTab) => {
+    setSelectedDrawerTab(tab ?? null);
+    setSelectedTenderIdState(id);
+  }, []);
   const [globalSearch, setGlobalSearch] = useState("");
   const [liveTenders, setLiveTenders] = useState<Tender[]>([]);
   const [isLoadingLive, setIsLoadingLive] = useState(true);
@@ -911,6 +935,9 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
         toggleTrackTender,
         selectedTenderId,
         setSelectedTenderId,
+        selectedDrawerTab,
+        setSelectedDrawerTab,
+        openTenderTab,
         selectedItem,
         selectedOemItem,
         globalSearch,

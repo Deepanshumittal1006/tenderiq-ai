@@ -20,6 +20,7 @@ import {
   ShieldAlert,
   Sparkles,
   Trash2,
+  UserCog,
   X,
   XCircle,
 } from "lucide-react";
@@ -112,8 +113,11 @@ function triggerDownload(filename: string, content: string, mimeType: string) {
 export function TenderDetailDrawer() {
   const {
     edition,
+    setEdition,
+    setActiveNav,
     selectedItem,
     selectedOemItem,
+    selectedDrawerTab,
     setSelectedTenderId,
     companyProfile,
     oemProfile,
@@ -153,6 +157,22 @@ export function TenderDetailDrawer() {
   const safeSourceUrl = sanitizeExternalHttpUrl(tender.sourceUrl);
   const activeDeepError =
     deepAnalyzeError?.tenderId === tender.id ? deepAnalyzeError.message : "";
+
+  const handleDeepAnalyzeLive = async () => {
+    setDeepAnalyzing(true);
+    setDeepAnalyzeError(null);
+    try {
+      await analyzeLiveTender(tender.id);
+    } catch (err) {
+      setDeepAnalyzeError({
+        tenderId: tender.id,
+        message:
+          err instanceof Error ? err.message : "Deep analysis failed.",
+      });
+    } finally {
+      setDeepAnalyzing(false);
+    }
+  };
   const previewText = generateDocumentContent(
     docType,
     tender,
@@ -335,8 +355,10 @@ export function TenderDetailDrawer() {
 
         {/* Clean Tabs */}
         <Tabs
-          defaultValue={edition === "oem" ? "oem-match" : "summary"}
-          key={`${tender.id}-${edition}`}
+          defaultValue={
+            selectedDrawerTab ?? (edition === "oem" ? "oem-match" : "summary")
+          }
+          key={`${tender.id}-${edition}-${selectedDrawerTab ?? "default"}`}
           className="flex flex-1 flex-col overflow-hidden"
         >
           <TabsList className="px-4 sm:px-5 shrink-0 overflow-x-auto">
@@ -381,23 +403,7 @@ export function TenderDetailDrawer() {
                     <Button
                       size="sm"
                       disabled={deepAnalyzing}
-                      onClick={async () => {
-                        setDeepAnalyzing(true);
-                        setDeepAnalyzeError(null);
-                        try {
-                          await analyzeLiveTender(tender.id);
-                        } catch (err) {
-                          setDeepAnalyzeError({
-                            tenderId: tender.id,
-                            message:
-                              err instanceof Error
-                                ? err.message
-                                : "Deep analysis failed.",
-                          });
-                        } finally {
-                          setDeepAnalyzing(false);
-                        }
-                      }}
+                      onClick={() => void handleDeepAnalyzeLive()}
                     >
                       {deepAnalyzing ? (
                         <>
@@ -565,6 +571,205 @@ export function TenderDetailDrawer() {
                   {evaluation.headlineVerdict}
                 </p>
               </div>
+
+              {/* Why Not Eligible? & Gap Analysis */}
+              {evaluation.eligibilityGaps.length > 0 && (() => {
+                const hardBlockers = evaluation.eligibilityGaps.filter(
+                  (g) => g.severity === "hard_blocker"
+                );
+                const fixableGaps = evaluation.eligibilityGaps.filter(
+                  (g) => g.severity === "fixable_gap"
+                );
+                const verifyGaps = evaluation.eligibilityGaps.filter(
+                  (g) => g.severity === "needs_verification"
+                );
+                const gapGroups = [
+                  {
+                    key: "hard_blocker",
+                    title: "Hard Blockers",
+                    items: hardBlockers,
+                    headerClass:
+                      "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]",
+                    badgeClass:
+                      "bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]",
+                  },
+                  {
+                    key: "fixable_gap",
+                    title: "Fixable Gaps",
+                    items: fixableGaps,
+                    headerClass:
+                      "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]",
+                    badgeClass:
+                      "bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]",
+                  },
+                  {
+                    key: "needs_verification",
+                    title: "Needs AI Verification / Missing Info",
+                    items: verifyGaps,
+                    headerClass:
+                      "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]",
+                    badgeClass:
+                      "bg-[#F8FAFC] text-[#475569] border-[#E2E8F0]",
+                  },
+                ].filter((group) => group.items.length > 0);
+
+                const uniqueRemediations = Array.from(
+                  new Set(
+                    evaluation.eligibilityGaps.map((g) => g.remediation)
+                  )
+                );
+
+                return (
+                  <div className="rounded-lg border border-[#E2E8F0] bg-white p-3.5 space-y-3.5">
+                    {/* Pursuit Verdict Banner */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#F1F5F9]">
+                      <div>
+                        <h4 className="text-xs font-semibold uppercase tracking-wide text-[#0F172A]">
+                          Why Not Eligible? &amp; Gap Analysis
+                        </h4>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#64748B]">
+                          <span>
+                            Hard Blockers:{" "}
+                            <strong className="font-mono text-[#991B1B]">
+                              {hardBlockers.length}
+                            </strong>
+                          </span>
+                          <span>·</span>
+                          <span>
+                            Fixable Gaps:{" "}
+                            <strong className="font-mono text-[#92400E]">
+                              {fixableGaps.length}
+                            </strong>
+                          </span>
+                          <span>·</span>
+                          <span>
+                            Needs Verification:{" "}
+                            <strong className="font-mono text-[#475569]">
+                              {verifyGaps.length}
+                            </strong>
+                          </span>
+                        </div>
+                      </div>
+                      <Badge
+                        className={cn(
+                          "text-[11px] font-semibold",
+                          evaluation.pursuitStatus === "Hard Blocker — Skip"
+                            ? "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
+                            : evaluation.pursuitStatus === "Eligible"
+                              ? "border-[#99F6E4] bg-[#F0FDFA] text-[#0F766E]"
+                              : "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
+                        )}
+                      >
+                        {evaluation.pursuitStatus}
+                      </Badge>
+                    </div>
+
+                    {/* Grouped Gap Tables */}
+                    <div className="space-y-3">
+                      {gapGroups.map((group) => (
+                        <div
+                          key={group.key}
+                          className="rounded-md border border-[#E2E8F0] overflow-hidden"
+                        >
+                          <div
+                            className={cn(
+                              "flex items-center justify-between px-3 py-1.5 text-[11px] font-semibold border-b",
+                              group.headerClass
+                            )}
+                          >
+                            <span>{group.title}</span>
+                            <span className="font-mono">
+                              {group.items.length}
+                            </span>
+                          </div>
+                          <div className="overflow-x-auto">
+                            <table className="w-full min-w-[560px] text-left text-xs">
+                              <thead className="bg-[#F8FAFC] text-[10px] font-semibold uppercase tracking-wide text-[#64748B] border-b border-[#E2E8F0]">
+                                <tr>
+                                  <th className="px-2.5 py-1.5">Requirement</th>
+                                  <th className="px-2.5 py-1.5">Tender Needs</th>
+                                  <th className="px-2.5 py-1.5">You Have</th>
+                                  <th className="px-2.5 py-1.5">What&apos;s Missing</th>
+                                  <th className="px-2.5 py-1.5">Evidence</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-[#F1F5F9] bg-white">
+                                {group.items.map((gap) => (
+                                  <tr key={gap.id} className="align-top">
+                                    <td className="px-2.5 py-2 font-medium text-[#0F172A]">
+                                      {gap.parameter}
+                                    </td>
+                                    <td className="px-2.5 py-2 text-[#334155]">
+                                      {gap.requiredValue}
+                                    </td>
+                                    <td className="px-2.5 py-2 text-[#64748B]">
+                                      {gap.companyValue}
+                                    </td>
+                                    <td className="px-2.5 py-2 font-medium text-[#0F172A]">
+                                      {gap.gapSummary}
+                                    </td>
+                                    <td className="px-2.5 py-2 text-[11px] text-[#64748B]">
+                                      {gap.evidence}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* How You Can Still Qualify */}
+                    <div className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h5 className="text-xs font-semibold text-[#0F172A]">
+                          How You Can Still Qualify
+                        </h5>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {tender.isLiveSynced && !tender.aiDeepAnalyzed && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 text-[11px]"
+                              disabled={deepAnalyzing}
+                              onClick={() => void handleDeepAnalyzeLive()}
+                            >
+                              {deepAnalyzing ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <Sparkles className="h-3 w-3 text-[#0F766E]" />
+                              )}
+                              Run AI Deep Analysis
+                            </Button>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-[11px]"
+                            onClick={() => {
+                              setSelectedTenderId(null);
+                              setEdition("bidder");
+                              setActiveNav("company-profile");
+                            }}
+                          >
+                            <UserCog className="h-3 w-3 text-[#0F766E]" />
+                            Update Company Profile
+                          </Button>
+                        </div>
+                      </div>
+                      <ul className="mt-2 space-y-1.5 text-xs text-[#334155]">
+                        {uniqueRemediations.map((step, idx) => (
+                          <li key={idx} className="flex items-start gap-2">
+                            <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0F766E]" />
+                            <span>{step}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Score Breakdown */}
               <div className="rounded-lg border border-[#E2E8F0] bg-white p-3.5">

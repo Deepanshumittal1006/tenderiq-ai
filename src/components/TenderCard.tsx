@@ -7,6 +7,7 @@ import {
   IndianRupee,
   BellRing,
   Trash2,
+  AlertCircle,
 } from "lucide-react";
 import { EvaluatedTender, useTenderContext } from "@/context/TenderContext";
 import {
@@ -27,9 +28,22 @@ export function TenderCard({ item }: { item: EvaluatedTender }) {
     trackedIds,
     toggleTrackTender,
     setSelectedTenderId,
+    openTenderTab,
     selectedTenderId,
     deleteCustomTender,
   } = useTenderContext();
+
+  const hasActionableGap =
+    evaluation.classification === "S5" ||
+    evaluation.classification === "S6" ||
+    evaluation.classification === "S7" ||
+    evaluation.eligibilityGaps.some(
+      (g) => g.severity === "hard_blocker" || g.severity === "fixable_gap"
+    );
+  const hasHardBlocker =
+    evaluation.classification === "S7" ||
+    evaluation.eligibilityGaps.some((g) => g.severity === "hard_blocker");
+  const extraGapCount = Math.max(0, evaluation.eligibilityGaps.length - 2);
 
   const isTracked = trackedIds.includes(tender.id);
   const isSelected = selectedTenderId === tender.id;
@@ -130,6 +144,40 @@ export function TenderCard({ item }: { item: EvaluatedTender }) {
             {tender.department} · {tender.location}
           </span>
         </div>
+
+        {hasActionableGap && evaluation.topGapLine && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              openTenderTab(tender.id, "eligibility");
+            }}
+            className={cn(
+              "mt-2 flex w-full items-center justify-between gap-2 rounded-md border px-2.5 py-1 text-left text-[11px] transition-colors cursor-pointer",
+              hasHardBlocker
+                ? "border-[#FECACA] bg-[#FEF2F2]/70 text-[#991B1B] hover:bg-[#FEF2F2]"
+                : "border-[#FDE68A] bg-[#FFFBEB]/70 text-[#92400E] hover:bg-[#FFFBEB]"
+            )}
+          >
+            <span className="flex min-w-0 items-center gap-1.5">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+              <span className="font-semibold shrink-0">
+                {hasHardBlocker
+                  ? "Why not eligible:"
+                  : evaluation.classification === "S5" ||
+                      evaluation.classification === "S6"
+                    ? "Action needed:"
+                    : "Gap check:"}
+              </span>
+              <span className="truncate">{evaluation.topGapLine}</span>
+            </span>
+            {extraGapCount > 0 && (
+              <span className="shrink-0 font-mono text-[10px] font-semibold opacity-80">
+                +{extraGapCount} more
+              </span>
+            )}
+          </button>
+        )}
       </div>
 
       {/* Row 3: Value, EMD, Deadline | Exemption Pills & Bookmark */}

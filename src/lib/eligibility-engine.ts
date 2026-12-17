@@ -1,8 +1,11 @@
 import {
   ClassificationCode,
   CompanyProfile,
+  EligibilityGap,
   EligibilityResult,
   ParameterEvaluation,
+  PursuitStatus,
+  RFPClause,
   ScoreBreakdown,
   Tender,
 } from "@/types/tender";
@@ -604,6 +607,354 @@ export function evaluateTenderEligibility(
 
   const eligibleToBid = ["S1", "S2", "S3", "S4", "S5"].includes(classification);
 
+  const formatEvidence = (clause?: RFPClause): string => {
+    if (!clause) return "Not Mentioned";
+    const parts = [clause.clauseRef];
+    if (clause.pageNumber) parts.push(`Pg ${clause.pageNumber}`);
+    if (clause.policyRef) parts.push(clause.policyRef);
+    return parts.filter(Boolean).join(" · ") || "Not Mentioned";
+  };
+
+  const jvText = `${tender.synopsisFields?.jvAllowedOrNot ?? ""} ${tender.synopsisFields?.consortium ?? ""}`.toLowerCase();
+  const jvAllowed =
+    (jvText.includes("yes") || jvText.includes("allowed")) &&
+    !jvText.includes("not allowed") &&
+    !jvText.includes("no");
+  const isUnanalyzedLive = Boolean(tender.isLiveSynced && !tender.aiDeepAnalyzed);
+
+  const eligibilityGaps: EligibilityGap[] = [];
+
+  if (isUnanalyzedLive) {
+    eligibilityGaps.push({
+      id: "GAP-AI-VERIFY",
+      parameterId: "P5",
+      parameter: "AI Deep Analysis Required",
+      severity: "needs_verification",
+      requiredValue: "Full RFP PDF Terms",
+      companyValue: "Portal Listing Only",
+      gapSummary: "Needs AI Deep Analysis — only portal summary synced",
+      evidence: tender.sourceUrl ? "Live Portal Listing" : "Not Mentioned",
+      remediation:
+        "Run AI Deep Analysis or upload the official RFP PDF to verify turnover, work orders, and Startup/MSE exemptions.",
+    });
+  }
+
+  // P2 Gap: Average Annual Turnover
+  if (!isUnanalyzedLive && (p2Status === "FAIL" || p2Status === "CONDITIONAL")) {
+    const shortfall = Math.max(0, req.minAvgTurnoverLakhs - avgTurnover);
+    const reqText =
+      req.minAvgTurnoverLakhs > 0
+        ? formatINRFromLakhs(req.minAvgTurnoverLakhs)
+        : "Not Mentioned";
+    const canBridge =
+      p2Status === "CONDITIONAL" || req.oemMafSupported || jvAllowed;
+    eligibilityGaps.push({
+      id: "GAP-P2",
+      parameterId: "P2",
+      parameter: "Average Annual Turnover",
+      severity: canBridge ? "fixable_gap" : "hard_blocker",
+      requiredValue: reqText,
+      companyValue: formatINRFromLakhs(avgTurnover),
+      gapSummary:
+        p2Status === "CONDITIONAL"
+          ? `Short by ${formatINRFromLakhs(shortfall)} turnover (OEM-bridged)`
+          : `Short by ${formatINRFromLakhs(shortfall)} turnover (yours: ${formatINRFromLakhs(avgTurnover)})`,
+      evidence: formatEvidence(p2Clause),
+      remediation:
+        p2Status === "CONDITIONAL"
+          ? `Obtain ${matchingOems[0]} OEM credential backing & MAF, or confirm JV/Consortium rules.`
+          : jvAllowed
+            ? "Add a JV/Consortium partner meeting the turnover norm, or update 3-year turnover in Company Profile."
+            : req.turnoverWaiverAllowed
+              ? "Check DPIIT Startup / Udyam MSE details in Company Profile to unlock turnover waiver."
+              : "Hard blocker — consider skipping unless consortium/JV is permitted.",
+    });
+  }
+
+  // P3 Gap: Past Similar Work Orders
+  if (!isUnanalyzedLive && (p3Status === "FAIL" || p3Status === "CONDITIONAL")) {
+    const neededCount = Math.max(
+      0,
+      req.minSimilarWorkCount - qualifyingWOs.length
+    );
+    const reqText =
+      req.minSimilarWorkCount > 0
+        ? `${req.minSimilarWorkCount} WO(s) ≥ ${formatINRFromLakhs(req.minSingleWorkValueLakhs)}`
+        : "Not Mentioned";
+    const canBridge =
+      p3Status === "CONDITIONAL" || req.oemMafSupported || jvAllowed;
+    eligibilityGaps.push({
+      id: "GAP-P3",
+      parameterId: "P3",
+      parameter: "Past Similar Work Orders",
+      severity: canBridge ? "fixable_gap" : "hard_blocker",
+      requiredValue: reqText,
+      companyValue: `${qualifyingWOs.length} qualifying WO(s)`,
+      gapSummary:
+        p3Status === "CONDITIONAL"
+          ? `Need ${neededCount} more WO ≥ ${formatINRFromLakhs(req.minSingleWorkValueLakhs)} (OEM-bridged)`
+          : `Need ${neededCount} more work order(s) ≥ ${formatINRFromLakhs(req.minSingleWorkValueLakhs)}`,
+      evidence: formatEvidence(p3Clause),
+      remediation:
+        p3Status === "CONDITIONAL"
+          ? `Attach ${matchingOems[0]} OEM reference projects & MAF.`
+          : "Upload/update qualifying work orders in Company Profile, or partner via JV/OEM if allowed.",
+    });
+  }
+
+  // P4 Gap: Certifications
+  if (!isUnanalyzedLive && (p4Status === "FAIL" || p4Status === "CONDITIONAL")) {
+    const missingList = missingCertIn
+      ? ["CERT-In Empanelled", ...missingCerts]
+      : missingCerts;
+    const reqList = [
+      ...(req.requiresCertInEmpanelment ? ["CERT-In Empanelled"] : []),
+      ...req.mandatoryCerts,
+    ];
+    eligibilityGaps.push({
+      id: "GAP-P4",
+      parameterId: "P4",
+      parameter: "Certifications",
+      severity: missingCertIn
+        ? "hard_blocker"
+        : p4Status === "FAIL"
+          ? "hard_blocker"
+          : req.ambiguousClarificationNeeded
+            ? "needs_verification"
+            : "fixable_gap",
+      requiredValue: reqList.length > 0 ? reqList.join(", ") : "Not Mentioned",
+      companyValue:
+        profile.certifications.length > 0
+          ? profile.certifications.join(", ")
+          : "None",
+      gapSummary: `Missing ${missingList.join(", ")}`,
+      evidence: formatEvidence(p4Clause),
+      remediation: missingCertIn
+        ? "Hard blocker — CERT-In empanelment is statutory and not waived under DoE OM 20.09.2016. Bid only as a subcontractor to a CERT-In prime."
+        : p4Status === "CONDITIONAL"
+          ? `Raise pre-bid clarification or attach ${matchingOems[0] ?? "OEM"} certification / update Company Profile.`
+          : `Add ${missingList.join(", ")} in Company Profile if already certified; otherwise hard blocker — consider skipping.`,
+    });
+  }
+
+  // P5 Gap: Conflicting / Ambiguous Clauses
+  if (!isUnanalyzedLive && p5Status === "CONDITIONAL") {
+    eligibilityGaps.push({
+      id: "GAP-P5",
+      parameterId: "P5",
+      parameter: "Conflicting / Ambiguous Clauses",
+      severity: "needs_verification",
+      requiredValue: "Clear PQ vs. Exemption Alignment",
+      companyValue: hasRelaxationStanding
+        ? "Relying on Startup/MSE Waiver"
+        : "Standard Bidder",
+      gapSummary: "Conflicting or ambiguous exemption vs. PQ wording",
+      evidence: formatEvidence(p5Clause),
+      remediation:
+        "Submit a formal pre-bid clarification referencing the conflicting clause before paying EMD.",
+    });
+  }
+
+  // P6 Gap: EMD / Bid Security
+  if (p6Status === "CONDITIONAL") {
+    const emdMissing = req.emdAmountLakhs === null;
+    eligibilityGaps.push({
+      id: "GAP-P6",
+      parameterId: "P6",
+      parameter: "EMD / Bid Security",
+      severity: emdMissing ? "needs_verification" : "fixable_gap",
+      requiredValue: emdMissing
+        ? "Not Mentioned"
+        : formatINRFromLakhs(req.emdAmountLakhs),
+      companyValue: hasRelaxationStanding
+        ? "DPIIT/MSE Registered"
+        : "No Startup/MSE Exemption",
+      gapSummary: emdMissing
+        ? "EMD amount not mentioned in uploaded document"
+        : `EMD of ${formatINRFromLakhs(req.emdAmountLakhs)} required (no exemption)`,
+      evidence: formatEvidence(p6Clause),
+      remediation: emdMissing
+        ? "Verify Bid Security / EMD terms in the main NIT before submission."
+        : `Arrange e-PBG / BG / DD for ${formatINRFromLakhs(req.emdAmountLakhs)}, or update DPIIT/Udyam status in Company Profile if eligible.`,
+    });
+  }
+
+  // P7 Gap: DPIIT / MSE Exemption Scope
+  if (!isUnanalyzedLive && p7Status === "FAIL") {
+    eligibilityGaps.push({
+      id: "GAP-P7",
+      parameterId: "P7",
+      parameter: "DPIIT / MSE Exemption",
+      severity: "hard_blocker",
+      requiredValue: req.mseOnlyExemption
+        ? "Udyam Micro/Small + Matching NIC"
+        : "DPIIT Startup / Udyam MSE",
+      companyValue: isActiveMse
+        ? "Udyam MSE"
+        : isActiveDpiit
+          ? "DPIIT Startup Only"
+          : "General Bidder",
+      gapSummary:
+        isActiveDpiit && !isActiveMse
+          ? "MSE-only exemption excludes DPIIT-only Startups"
+          : "Valid Udyam Micro/Small + matching NIC required for waiver",
+      evidence: formatEvidence(p7Clause),
+      remediation:
+        "Update Udyam Micro/Small registration & NIC code in Company Profile if applicable, or partner with an eligible MSE prime.",
+    });
+  }
+
+  // P8 Gap: OEM Authorization / OEM-Only Gate
+  if (!isUnanalyzedLive && (p8Status === "FAIL" || p8Status === "CONDITIONAL")) {
+    const isOemGate = req.oemOnlyTender && !profile.isOemManufacturer;
+    eligibilityGaps.push({
+      id: "GAP-P8",
+      parameterId: "P8",
+      parameter: isOemGate ? "OEM-Only Gate" : "OEM Partnership & MAF",
+      severity: isOemGate
+        ? "hard_blocker"
+        : p8Status === "FAIL"
+          ? "fixable_gap"
+          : "needs_verification",
+      requiredValue: isOemGate
+        ? "Original Equipment Manufacturer (OEM) Only"
+        : req.acceptedOems.join(", ") || "Approved OEM MAF",
+      companyValue: isOemGate
+        ? "System Integrator / Startup (Non-OEM)"
+        : matchingOems.length > 0
+          ? matchingOems.join(", ")
+          : "No matching OEM tie",
+      gapSummary: isOemGate
+        ? "Strictly OEM-only tender — resellers & SIs barred"
+        : `Need tender-specific MAF from ${req.acceptedOems.join(", ")}`,
+      evidence: formatEvidence(p8Clause),
+      remediation: isOemGate
+        ? "Hard blocker — consider skipping or participating only as an implementation partner for a qualifying OEM."
+        : "Add OEM partnership in Company Profile or request a tender-specific MAF from an approved OEM.",
+    });
+  }
+
+  // P9 Gap: Make in India Local Content
+  if (!isUnanalyzedLive && p9Status === "CONDITIONAL") {
+    eligibilityGaps.push({
+      id: "GAP-P9",
+      parameterId: "P9",
+      parameter: "Make in India (MII) Preference",
+      severity: "fixable_gap",
+      requiredValue: "Class-I Local Supplier (≥50%)",
+      companyValue: profile.miiClass,
+      gapSummary: `Requires Class-I Local Supplier (yours: ${profile.miiClass})`,
+      evidence: formatEvidence(p9Clause),
+      remediation:
+        "Confirm Class-I local content BOM certificate with your OEM or update MII Class in Company Profile.",
+    });
+  }
+
+  // P10 Gap: Financial Solvency / Net Worth
+  if (!isUnanalyzedLive && (p10Status === "FAIL" || p10Status === "CONDITIONAL")) {
+    const shortfall = Math.max(0, req.minNetWorthLakhs - profile.bankSolvencyLakhs);
+    eligibilityGaps.push({
+      id: "GAP-P10",
+      parameterId: "P10",
+      parameter: "Financial Solvency / Net Worth",
+      severity: p10Status === "FAIL" ? "hard_blocker" : "fixable_gap",
+      requiredValue:
+        req.minNetWorthLakhs > 0
+          ? formatINRFromLakhs(req.minNetWorthLakhs)
+          : "Positive Net Worth",
+      companyValue: `${profile.positiveNetWorth ? "Positive" : "Negative"} Net Worth · ${formatINRFromLakhs(profile.bankSolvencyLakhs)} solvency`,
+      gapSummary:
+        p10Status === "FAIL"
+          ? "Negative net worth disqualifies bidder"
+          : `Short by ${formatINRFromLakhs(shortfall)} bank solvency`,
+      evidence: formatEvidence(p10Clause),
+      remediation:
+        p10Status === "FAIL"
+          ? "Hard blocker — update latest audited CA balance sheet if profitable, or bid via JV partner."
+          : "Obtain updated Bank Solvency Certificate and update Company Profile.",
+    });
+  }
+
+  // P11 Gap: Local Office / GeM / State Presence
+  if (!isUnanalyzedLive && (p11Status === "FAIL" || p11Status === "CONDITIONAL")) {
+    eligibilityGaps.push({
+      id: "GAP-P11",
+      parameterId: "P11",
+      parameter: "Local Office / State Presence",
+      severity: p11Status === "FAIL" ? "hard_blocker" : "fixable_gap",
+      requiredValue: `${req.requiredStateOffice} (${req.officePostAwardAllowed ? "post-award allowed" : "mandatory at bid stage"})`,
+      companyValue:
+        profile.statePresence.length > 0
+          ? profile.statePresence.join(", ")
+          : "None listed",
+      gapSummary: `Missing office in ${req.requiredStateOffice}`,
+      evidence: formatEvidence(p11Clause),
+      remediation: req.officePostAwardAllowed
+        ? `Submit undertaking to open a local office in ${req.requiredStateOffice} within 30 days of award, or add state in Company Profile.`
+        : `Hard blocker unless you already have a registered office in ${req.requiredStateOffice} (add it in Company Profile if you do).`,
+    });
+  }
+
+  // P12 Gap: Submission Deadline
+  if (p12Status === "FAIL" || daysLeft === null) {
+    const isPast = daysLeft !== null && daysLeft < 0;
+    eligibilityGaps.push({
+      id: "GAP-P12",
+      parameterId: "P12",
+      parameter: "Submission Deadline",
+      severity: isPast ? "hard_blocker" : "needs_verification",
+      requiredValue: tender.deadlineDate ?? "Not Mentioned",
+      companyValue: isPast ? "Deadline Passed" : "Unverified",
+      gapSummary: isPast
+        ? "Submission deadline has already closed"
+        : "Submission deadline not mentioned",
+      evidence: formatEvidence(p12Clause),
+      remediation: isPast
+        ? "Hard blocker — check portal Updates for any date extension (corrigendum)."
+        : "Check the official portal NIT for the exact closing date and time.",
+    });
+  }
+
+  // Sort gaps: hard_blocker -> fixable_gap -> needs_verification
+  const severityRank: Record<EligibilityGap["severity"], number> = {
+    hard_blocker: 0,
+    fixable_gap: 1,
+    needs_verification: 2,
+  };
+  eligibilityGaps.sort(
+    (a, b) => severityRank[a.severity] - severityRank[b.severity]
+  );
+
+  const hardBlockers = eligibilityGaps.filter(
+    (g) => g.severity === "hard_blocker"
+  );
+  const fixableGaps = eligibilityGaps.filter(
+    (g) => g.severity === "fixable_gap"
+  );
+
+  let pursuitStatus: PursuitStatus = "Eligible";
+  if (isUnanalyzedLive) {
+    pursuitStatus =
+      daysLeft !== null && daysLeft < 0
+        ? "Hard Blocker — Skip"
+        : "Fixable with Action";
+  } else if (hardBlockers.length > 0) {
+    pursuitStatus = "Hard Blocker — Skip";
+  } else if (
+    classification === "S5" ||
+    fixableGaps.some((g) => g.parameterId === "P8") ||
+    (jvAllowed && fixableGaps.some((g) => g.parameterId === "P2" || g.parameterId === "P3"))
+  ) {
+    pursuitStatus = "Partner / JV Needed";
+  } else if (eligibilityGaps.length > 0) {
+    pursuitStatus = "Fixable with Action";
+  }
+
+  const topGapLine = eligibilityGaps
+    .slice(0, 2)
+    .map((g) => g.gapSummary)
+    .join(" · ");
+
   return {
     tenderId: tender.id,
     classification,
@@ -617,6 +968,9 @@ export function evaluateTenderEligibility(
     evidenceClauses,
     complianceGaps,
     recommendedActions,
+    eligibilityGaps,
+    topGapLine,
+    pursuitStatus,
   };
 }
 

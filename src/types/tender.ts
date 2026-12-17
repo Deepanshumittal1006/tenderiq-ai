@@ -319,6 +319,26 @@ export interface ScoreBreakdown {
   timelineRiskAdjustment: number; // -25 to +10
 }
 
+export type GapSeverity = "hard_blocker" | "fixable_gap" | "needs_verification";
+
+export type PursuitStatus =
+  | "Eligible"
+  | "Fixable with Action"
+  | "Partner / JV Needed"
+  | "Hard Blocker — Skip";
+
+export interface EligibilityGap {
+  id: string;
+  parameterId: ParameterId;
+  parameter: string;
+  severity: GapSeverity;
+  requiredValue: string;
+  companyValue: string;
+  gapSummary: string;
+  evidence: string;
+  remediation: string;
+}
+
 export interface EligibilityResult {
   tenderId: string;
   classification: ClassificationCode;
@@ -332,6 +352,9 @@ export interface EligibilityResult {
   evidenceClauses: (RFPClause & { status: ParameterStatus; parameterName: string })[];
   complianceGaps: string[];
   recommendedActions: string[];
+  eligibilityGaps: EligibilityGap[];
+  topGapLine: string;
+  pursuitStatus: PursuitStatus;
 }
 
 export interface GrowthScenario {
