@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { CheckCircle2, FileSpreadsheet, FolderCheck, Plus, Trash2, Upload } from "lucide-react";
+import { CheckCircle2, FileSpreadsheet, FolderCheck, Plus, Trash2, Upload, X } from "lucide-react";
 import { useTenderContext } from "@/context/TenderContext";
 import { parseCustomTemplateFile } from "@/lib/custom-template";
 import {
@@ -109,6 +109,8 @@ export function CompanyProfileView() {
     "Cybersecurity & SOC"
   );
   const [newWoYear, setNewWoYear] = useState("2025");
+  const [customStateInput, setCustomStateInput] = useState("");
+  const [customOemInput, setCustomOemInput] = useState("");
 
   const eligibleCount = evaluatedTenders.filter(
     (e) => e.evaluation.eligibleToBid
@@ -149,6 +151,40 @@ export function CompanyProfileView() {
         ? companyProfile.statePresence.filter((s) => s !== st)
         : [...companyProfile.statePresence, st],
     });
+  };
+
+  const addCustomState = () => {
+    const trimmed = customStateInput.trim().replace(/\s+/g, " ");
+    if (!trimmed) return;
+    const lower = trimmed.toLowerCase();
+    const matchedPreset = ALL_STATES.find((s) => s.toLowerCase() === lower);
+    const valueToAdd = matchedPreset ?? trimmed;
+    const alreadySelected = companyProfile.statePresence.some(
+      (s) => s.toLowerCase() === valueToAdd.toLowerCase()
+    );
+    if (!alreadySelected) {
+      patch({
+        statePresence: [...companyProfile.statePresence, valueToAdd],
+      });
+    }
+    setCustomStateInput("");
+  };
+
+  const addCustomOem = () => {
+    const trimmed = customOemInput.trim().replace(/\s+/g, " ");
+    if (!trimmed) return;
+    const lower = trimmed.toLowerCase();
+    const matchedPreset = ALL_OEMS.find((o) => o.toLowerCase() === lower);
+    const valueToAdd = matchedPreset ?? trimmed;
+    const alreadySelected = companyProfile.oemPartnerships.some(
+      (o) => o.toLowerCase() === valueToAdd.toLowerCase()
+    );
+    if (!alreadySelected) {
+      patch({
+        oemPartnerships: [...companyProfile.oemPartnerships, valueToAdd],
+      });
+    }
+    setCustomOemInput("");
   };
 
   const togglePreferredDomain = (domain: string) => {
@@ -618,13 +654,55 @@ export function CompanyProfileView() {
                   </button>
                 );
               })}
+              {companyProfile.statePresence
+                .filter((st) => !ALL_STATES.includes(st))
+                .map((st) => (
+                  <span
+                    key={st}
+                    className="inline-flex items-center gap-1 rounded-md border border-[#0F766E] bg-[#F0FDFA] px-2.5 py-1 text-xs font-medium text-[#0F766E]"
+                  >
+                    {st}
+                    <button
+                      type="button"
+                      aria-label={`Remove ${st}`}
+                      onClick={() => toggleState(st)}
+                      className="rounded-sm hover:bg-[#CCFBF1] p-0.5 cursor-pointer"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                ))}
+            </div>
+            <div className="mt-2 flex items-center gap-2">
+              <Input
+                value={customStateInput}
+                onChange={(e) => setCustomStateInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addCustomState();
+                  }
+                }}
+                placeholder="Add state or city (e.g. Chandigarh)"
+                className="h-8 text-xs bg-[#F8FAFC]"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 shrink-0 text-xs"
+                onClick={addCustomState}
+              >
+                <Plus className="h-3.5 w-3.5 text-[#0F766E]" />
+                Add
+              </Button>
             </div>
           </div>
         </Card>
       </div>
 
       {/* Team Strength, Portal Registrations & Preferred Domains */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 items-start gap-5">
         <Card className="p-5 space-y-4">
           <div>
             <h3 className="text-sm font-semibold text-[#0F172A]">
@@ -819,6 +897,48 @@ export function CompanyProfileView() {
                 </button>
               );
             })}
+            {companyProfile.oemPartnerships
+              .filter((oem) => !ALL_OEMS.includes(oem))
+              .map((oem) => (
+                <span
+                  key={oem}
+                  className="inline-flex items-center gap-1 rounded-md border border-[#0F766E] bg-[#F0FDFA] px-3 py-1.5 text-xs font-medium text-[#0F766E]"
+                >
+                  {oem}
+                  <button
+                    type="button"
+                    aria-label={`Remove ${oem}`}
+                    onClick={() => toggleOem(oem)}
+                    className="rounded-sm hover:bg-[#CCFBF1] p-0.5 cursor-pointer"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              ))}
+          </div>
+          <div className="mt-2.5 flex items-center gap-2">
+            <Input
+              value={customOemInput}
+              onChange={(e) => setCustomOemInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addCustomOem();
+                }
+              }}
+              placeholder="Add OEM / brand (e.g. Check Point, Lenovo)"
+              className="h-8 text-xs bg-[#F8FAFC]"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 shrink-0 text-xs"
+              onClick={addCustomOem}
+            >
+              <Plus className="h-3.5 w-3.5 text-[#0F766E]" />
+              Add
+            </Button>
           </div>
         </Card>
       </div>
