@@ -49,6 +49,7 @@ import { sanitizeExternalHttpUrl } from "@/lib/security/safe-url";
 import { ClassificationBadge } from "@/components/ClassificationBadge";
 import { BidSynopsisTab } from "@/components/BidSynopsisTab";
 import { OemDrawerPanel } from "@/components/OemDrawerPanel";
+import { PreBidRepresentationPanel } from "@/components/PreBidRepresentationPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -767,6 +768,13 @@ export function TenderDetailDrawer() {
                         ))}
                       </ul>
                     </div>
+
+                    <PreBidRepresentationPanel
+                      key={tender.id}
+                      tender={tender}
+                      evaluation={evaluation}
+                      companyProfile={companyProfile}
+                    />
                   </div>
                 );
               })()}
