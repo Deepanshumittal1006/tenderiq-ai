@@ -475,11 +475,11 @@ export function AppShell() {
   );
 
   return (
-    <div className="flex min-h-screen overflow-x-hidden bg-[#F8FAFC] text-[#0F172A]">
+    <div className="flex h-screen overflow-hidden bg-[#F8FAFC] text-[#0F172A]">
       {/* Desktop Sidebar */}
       <aside
         className={cn(
-          "hidden lg:block shrink-0 border-r border-[#E2E8F0] transition-all duration-200 sticky top-0 h-screen",
+          "hidden lg:block h-full shrink-0 border-r border-[#E2E8F0] transition-all duration-200",
           collapsed ? "w-16" : "w-60"
         )}
       >
@@ -500,10 +500,10 @@ export function AppShell() {
       )}
 
       {/* Main Column */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Clean Top Bar */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 sm:gap-3 border-b border-[#E2E8F0] bg-white px-3 sm:px-6">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <header className="shrink-0 z-30 flex h-14 items-center justify-between gap-2 sm:gap-3 border-b border-[#E2E8F0] bg-white px-3 sm:px-6">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               type="button"
               aria-label="Open navigation menu"
@@ -513,17 +513,17 @@ export function AppShell() {
               <Menu className="h-4 w-4" />
             </button>
             <BrandLogo size={24} className="lg:hidden" />
-            <h1 className="truncate text-sm sm:text-base font-semibold text-[#0F172A]">
+            <h1 className="whitespace-nowrap shrink-0 text-sm sm:text-base font-semibold text-[#0F172A]">
               {pageTitle}
             </h1>
-            <Badge className="hidden sm:inline-flex shrink-0 bg-[#F1F5F9] text-[#475569] border-[#E2E8F0] font-mono text-[11px]">
+            <Badge className="hidden xl:inline-flex shrink-0 bg-[#F1F5F9] text-[#475569] border-[#E2E8F0] font-mono text-[11px]">
               {evaluatedTenders.length} Active RFPs
             </Badge>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <div className="flex flex-1 items-center justify-end gap-1.5 sm:gap-2 min-w-0">
             {showSearch && (
-              <div className="relative hidden md:block w-60">
+              <div className="relative hidden md:block flex-1 min-w-[160px] max-w-xs">
                 <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-[#94A3B8]" />
                 <Input
                   value={globalSearch}
@@ -537,96 +537,61 @@ export function AppShell() {
             <Button
               variant="outline"
               size="sm"
-              className="h-8 text-xs px-2 sm:px-3"
-              aria-label="Glossary and Short Forms"
-              title="Govt Tender Glossary & Short Forms"
+              className="h-8 text-xs px-2 xl:px-3 shrink-0"
+              aria-label="Glossary"
+              title="Glossary"
               onClick={() => setGlossaryOpen(true)}
             >
               <BookA className="h-3.5 w-3.5 text-[#0F766E]" />
-              <span className="hidden xl:inline">Glossary / Short Forms</span>
-              <span className="hidden sm:inline xl:hidden">Glossary</span>
+              <span className="hidden xl:inline">Glossary</span>
             </Button>
 
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={isSyncing}
-              className="h-8 text-xs px-2 sm:px-3"
-              aria-label="Sync live government portals now"
-              title="Crawl BECIL, GeM, NeGD, STPI & NICSI live tenders"
-              onClick={() => void syncPortals()}
-            >
-              {isSyncing ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0F766E]" />
-                  <span className="hidden md:inline">Syncing live portals...</span>
-                  <span className="md:hidden">Syncing...</span>
-                </>
-              ) : (
-                <>
-                  <RefreshCw className="h-3.5 w-3.5 text-[#0F766E]" />
-                  <span className="hidden sm:inline">Sync Now</span>
-                </>
-              )}
-            </Button>
-
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 text-xs px-2 sm:px-3"
-              title="View portal sync status and logs"
-              onClick={() => setSyncModalOpen(true)}
-            >
-              <Globe className="h-3.5 w-3.5 text-[#0F766E]" />
-              <span className="hidden lg:inline">Live Sync</span>
-              {liveTenders.length > 0 && (
-                <span className="rounded bg-[#F0FDFA] px-1.5 py-0.2 font-mono text-[10px] font-semibold text-[#0F766E] border border-[#99F6E4]">
-                  {liveTenders.length}
-                </span>
-              )}
-            </Button>
+            <div className="inline-flex shrink-0 items-center rounded-md border border-[#E2E8F0] bg-white divide-x divide-[#E2E8F0]">
+              <button
+                type="button"
+                title="View portal sync status and logs"
+                onClick={() => setSyncModalOpen(true)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-l-md px-2 sm:px-2.5 text-xs font-medium text-[#334155] hover:bg-[#F8FAFC] cursor-pointer"
+              >
+                <Globe className="h-3.5 w-3.5 text-[#0F766E]" />
+                <span className="hidden lg:inline">Live Sync</span>
+                {liveTenders.length > 0 && (
+                  <span className="rounded bg-[#F0FDFA] px-1.5 py-0.2 font-mono text-[10px] font-semibold text-[#0F766E] border border-[#99F6E4]">
+                    {liveTenders.length}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                disabled={isSyncing}
+                aria-label="Sync live government portals now"
+                title="Sync live portals (BECIL, GeM, NeGD, STPI & NICSI)"
+                onClick={() => void syncPortals()}
+                className="inline-flex h-8 items-center gap-1.5 rounded-r-md px-2 sm:px-2.5 text-xs font-medium text-[#0F172A] hover:bg-[#F8FAFC] disabled:opacity-50 cursor-pointer"
+              >
+                {isSyncing ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0F766E]" />
+                    <span className="hidden sm:inline">Syncing...</span>
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="h-3.5 w-3.5 text-[#0F766E]" />
+                    <span className="hidden sm:inline">Sync</span>
+                  </>
+                )}
+              </button>
+            </div>
 
             <Button
               size="sm"
-              className="h-8 text-xs px-2 sm:px-3"
+              className="h-8 text-xs px-2.5 sm:px-3 shrink-0"
               onClick={() => setAnalyzerOpen(true)}
             >
               <FileUp className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Analyze RFP PDF</span>
-              <span className="sm:hidden">Scan PDF</span>
+              <span className="hidden sm:inline">Analyze PDF</span>
+              <span className="sm:hidden">Scan</span>
             </Button>
-
-            {edition === "bidder" ? (
-              <button
-                type="button"
-                onClick={() => setActiveNav("company-profile")}
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-xs text-[#334155] hover:border-[#CBD5E1] cursor-pointer"
-                title="Click to edit active Company & Startup profile"
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-[#0F766E]" />
-                <span className="max-w-[140px] truncate font-medium text-[#0F172A]">
-                  {companyProfile.companyName}
-                </span>
-                <span className="font-mono text-[#64748B] tabular-nums">
-                  {formatINRFromLakhs(avgTurnoverLakhs)}
-                </span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setOemNav("oem-catalog")}
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-xs text-[#334155] hover:border-[#CBD5E1] cursor-pointer"
-                title="Click to manage OEM catalog"
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-[#0F766E]" />
-                <span className="max-w-[140px] truncate font-medium text-[#0F172A]">
-                  {oemProfile.legalName}
-                </span>
-                <span className="font-mono text-[#64748B]">
-                  {oemProfile.miiClass}
-                </span>
-              </button>
-            )}
 
             <button
               type="button"
@@ -635,7 +600,7 @@ export function AppShell() {
                 setEdition("bidder");
                 setActiveNav("tracked-alerts");
               }}
-              className="relative inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#E2E8F0] bg-white text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#0F172A] cursor-pointer"
+              className="relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#E2E8F0] bg-white text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#0F172A] cursor-pointer"
             >
               <Bell className="h-4 w-4" />
               {totalUpdates > 0 && (
@@ -646,7 +611,8 @@ export function AppShell() {
         </header>
 
         {/* Main Content Canvas */}
-        <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 sm:px-6 py-5 sm:py-6">
+        <main className="flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-6 py-4 sm:py-5">
           {syncSummary && (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#99F6E4] bg-[#F0FDFA] px-3.5 py-2.5 text-xs text-[#115E59]">
               <div className="flex items-center gap-2">
@@ -704,6 +670,7 @@ export function AppShell() {
               {oemNav === "oem-maf" && <OemMafTrackerView />}
             </>
           )}
+          </div>
         </main>
       </div>
 

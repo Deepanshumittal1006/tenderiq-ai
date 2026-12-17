@@ -183,9 +183,9 @@ export function StartupOpportunitiesView() {
     Boolean(dateFilter.toDate);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5">
       {/* Subtle Context Banner + Policy KB + Export Report */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E2E8F0] bg-white px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-2">
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[#F0FDFA] text-[#0F766E] border border-[#99F6E4]">
             <Sparkles className="h-4 w-4" />
@@ -270,8 +270,8 @@ export function StartupOpportunitiesView() {
       </div>
 
       {/* Top Subtle 4-Card KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <Card className="p-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+        <Card className="p-3.5">
           <div className="text-xs font-medium text-[#64748B]">
             Eligible Today (S1–S5)
           </div>
@@ -283,7 +283,7 @@ export function StartupOpportunitiesView() {
           </div>
         </Card>
 
-        <Card className="p-4">
+        <Card className="p-3.5">
           <div className="text-xs font-medium text-[#64748B]">
             Exemption Matches
           </div>
@@ -296,7 +296,7 @@ export function StartupOpportunitiesView() {
           </div>
         </Card>
 
-        <Card className="p-4">
+        <Card className="p-3.5">
           <div className="text-xs font-medium text-[#64748B]">
             Closing Soon (≤ 5 Days)
           </div>
@@ -308,7 +308,7 @@ export function StartupOpportunitiesView() {
           </div>
         </Card>
 
-        <Card className="p-4">
+        <Card className="p-3.5">
           <div className="text-xs font-medium text-[#64748B]">
             Total Opportunity Value
           </div>
@@ -322,7 +322,7 @@ export function StartupOpportunitiesView() {
       </div>
 
       {/* Clean Filter Bar */}
-      <div className="space-y-2.5 rounded-lg border border-[#E2E8F0] bg-white p-3">
+      <div className="space-y-2 rounded-lg border border-[#E2E8F0] bg-white p-2.5">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="w-full sm:w-44">
             <Select

@@ -96,9 +96,9 @@ export function AllTendersView() {
     Boolean(dateFilter.toDate);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5">
       {/* Compact Classification Summary Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-white px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-2">
         <div className="text-xs text-[#64748B]">
           Showing <strong className="text-[#0F172A]">{filtered.length}</strong>{" "}
           of {evaluatedTenders.length} multi-portal tenders (including S7
@@ -127,7 +127,7 @@ export function AllTendersView() {
       </div>
 
       {/* Filter Bar + Date Filter */}
-      <div className="space-y-2.5 rounded-lg border border-[#E2E8F0] bg-white p-3">
+      <div className="space-y-2 rounded-lg border border-[#E2E8F0] bg-white p-2.5">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="w-full sm:w-44">
             <Select
