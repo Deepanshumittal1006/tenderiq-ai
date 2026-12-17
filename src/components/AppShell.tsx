@@ -22,6 +22,7 @@ import {
   PanelLeftOpen,
   RefreshCw,
   Search,
+  ShieldCheck,
   Sparkles,
   TrendingUp,
   X,
@@ -130,6 +131,7 @@ export function AppShell() {
     dismissSyncSummary,
     syncPortals,
     authUser,
+    isAdmin,
     supabaseConfigured,
     licenseTier,
     signOut,
@@ -444,9 +446,21 @@ export function AppShell() {
 
         {(!collapsed || isMobile) && (
           <div className="flex items-center justify-between gap-2 px-1 pt-0.5 text-[11px]">
-            <Badge className={cn("text-[10px] py-0", tierMeta.badgeClass)}>
-              {tierMeta.label} Tier
-            </Badge>
+            <div className="flex items-center gap-1.5">
+              <Badge className={cn("text-[10px] py-0", tierMeta.badgeClass)}>
+                {tierMeta.label} Tier
+              </Badge>
+              {isAdmin && (
+                <Link
+                  href="/admin"
+                  className="inline-flex items-center gap-1 rounded border border-[#E2E8F0] bg-[#F8FAFC] px-1.5 py-0.5 text-[10px] font-medium text-[#0F766E] hover:border-[#99F6E4] hover:bg-[#F0FDFA]"
+                  title="Open Admin License Console"
+                >
+                  <ShieldCheck className="h-3 w-3" />
+                  Admin
+                </Link>
+              )}
+            </div>
             {authUser ? (
               <button
                 type="button"

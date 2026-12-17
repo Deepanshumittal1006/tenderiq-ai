@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { enforceApiRateLimit } from "@/lib/security/rate-limit";
 import { normalizeLicenseTier } from "@/lib/supabase/config";
+import { isAdminEmail } from "@/lib/supabase/admin-auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const WorkspacePutSchema = z.object({
@@ -84,6 +85,7 @@ export async function GET() {
     return NextResponse.json({
       configured: true,
       user: { id: user.id, email: user.email ?? null },
+      isAdmin: isAdminEmail(user.email),
       workspace: {
         licenseTier: normalizeLicenseTier(workspace.license_tier),
         companyProfile: workspace.company_profile ?? null,

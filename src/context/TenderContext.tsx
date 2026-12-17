@@ -149,6 +149,7 @@ interface TenderContextValue {
     answers: CustomTemplateAnswer[]
   ) => void;
   authUser: { id: string; email: string | null } | null;
+  isAdmin: boolean;
   supabaseConfigured: boolean;
   licenseTier: LicenseTier;
   signOut: () => Promise<void>;
@@ -347,6 +348,7 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
     id: string;
     email: string | null;
   } | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [licenseTier, setLicenseTier] = useState<LicenseTier>("enterprise");
   const supabaseConfigured = isSupabaseBrowserConfigured();
   const workspaceSyncTimerRef = useRef<number | null>(null);
@@ -398,6 +400,7 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
         return (await res.json()) as {
           configured?: boolean;
           user?: { id: string; email: string | null } | null;
+          isAdmin?: boolean;
           workspace?: {
             licenseTier?: LicenseTier;
             companyProfile?: CompanyProfile | null;
@@ -418,6 +421,7 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
       .then((data) => {
         if (cancelled || !data?.user || !data.workspace) return;
         setAuthUser(data.user);
+        setIsAdmin(Boolean(data.isAdmin));
         const tier = normalizeLicenseTier(data.workspace.licenseTier);
         setLicenseTier(tier);
 
@@ -514,6 +518,7 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
       await supabase.auth.signOut().catch(() => {});
     }
     setAuthUser(null);
+    setIsAdmin(false);
     setLicenseTier("enterprise");
   }, []);
 
@@ -952,6 +957,7 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
         customAnswersMap,
         saveCustomAnswers,
         authUser,
+        isAdmin,
         supabaseConfigured,
         licenseTier,
         signOut,
