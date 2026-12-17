@@ -44,6 +44,7 @@ type ExemptionFilter =
   | "OEM_SUPPORT";
 
 type SortMode = "READINESS" | "DEADLINE" | "VALUE";
+type KpiFilter = "ALL" | "ELIGIBLE" | "EXEMPTION" | "CLOSING_SOON";
 
 export function StartupOpportunitiesView() {
   const {
@@ -64,6 +65,8 @@ export function StartupOpportunitiesView() {
     useState<DateFilterState>(INITIAL_DATE_FILTER);
   const [sourceFilter, setSourceFilter] = useState<TenderSourceFilter>("ALL");
   const [sortBy, setSortBy] = useState<SortMode>("READINESS");
+  const [hideClosed, setHideClosed] = useState(true);
+  const [kpiFilter, setKpiFilter] = useState<KpiFilter>("ALL");
   const [policyKbOpen, setPolicyKbOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
 
@@ -106,6 +109,28 @@ export function StartupOpportunitiesView() {
     const q = globalSearch.trim().toLowerCase();
     return startupPool
       .filter(({ tender, evaluation }) => {
+        const daysLeft = getDaysRemaining(tender.deadlineDate);
+        if (hideClosed && daysLeft !== null && daysLeft < 0) {
+          return false;
+        }
+        if (kpiFilter === "ELIGIBLE" && !evaluation.eligibleToBid) {
+          return false;
+        }
+        if (
+          kpiFilter === "EXEMPTION" &&
+          !["S2", "S3", "S4", "S5"].includes(evaluation.classification)
+        ) {
+          return false;
+        }
+        if (
+          kpiFilter === "CLOSING_SOON" &&
+          (!evaluation.eligibleToBid ||
+            daysLeft === null ||
+            daysLeft < 0 ||
+            daysLeft > 5)
+        ) {
+          return false;
+        }
         if (q) {
           const hay =
             `${tender.title} ${tender.tenderNumber} ${tender.department} ${tender.domain} ${tender.portal}`.toLowerCase();
@@ -156,6 +181,8 @@ export function StartupOpportunitiesView() {
       });
   }, [
     startupPool,
+    hideClosed,
+    kpiFilter,
     globalSearch,
     portalFilter,
     classFilter,
@@ -178,6 +205,8 @@ export function StartupOpportunitiesView() {
     classFilter !== "ALL" ||
     exemptionFilter !== "ALL" ||
     sourceFilter !== "ALL" ||
+    !hideClosed ||
+    kpiFilter !== "ALL" ||
     dateFilter.preset !== "ALL" ||
     Boolean(dateFilter.fromDate) ||
     Boolean(dateFilter.toDate);
@@ -271,7 +300,26 @@ export function StartupOpportunitiesView() {
 
       {/* Top Subtle 4-Card KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-        <Card className="p-3.5">
+        <Card
+          role="button"
+          tabIndex={0}
+          onClick={() =>
+            setKpiFilter((prev) => (prev === "ELIGIBLE" ? "ALL" : "ELIGIBLE"))
+          }
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setKpiFilter((prev) =>
+                prev === "ELIGIBLE" ? "ALL" : "ELIGIBLE"
+              );
+            }
+          }}
+          className={`p-3.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/35 ${
+            kpiFilter === "ELIGIBLE"
+              ? "border-[#0F766E] bg-[#F0FDFA]/50"
+              : "hover:border-[#CBD5E1]"
+          }`}
+        >
           <div className="text-xs font-medium text-[#64748B]">
             Eligible Today (S1–S5)
           </div>
@@ -283,7 +331,26 @@ export function StartupOpportunitiesView() {
           </div>
         </Card>
 
-        <Card className="p-3.5">
+        <Card
+          role="button"
+          tabIndex={0}
+          onClick={() =>
+            setKpiFilter((prev) => (prev === "EXEMPTION" ? "ALL" : "EXEMPTION"))
+          }
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setKpiFilter((prev) =>
+                prev === "EXEMPTION" ? "ALL" : "EXEMPTION"
+              );
+            }
+          }}
+          className={`p-3.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/35 ${
+            kpiFilter === "EXEMPTION"
+              ? "border-[#0F766E] bg-[#F0FDFA]/50"
+              : "hover:border-[#CBD5E1]"
+          }`}
+        >
           <div className="text-xs font-medium text-[#64748B]">
             Exemption Matches
           </div>
@@ -296,7 +363,28 @@ export function StartupOpportunitiesView() {
           </div>
         </Card>
 
-        <Card className="p-3.5">
+        <Card
+          role="button"
+          tabIndex={0}
+          onClick={() =>
+            setKpiFilter((prev) =>
+              prev === "CLOSING_SOON" ? "ALL" : "CLOSING_SOON"
+            )
+          }
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setKpiFilter((prev) =>
+                prev === "CLOSING_SOON" ? "ALL" : "CLOSING_SOON"
+              );
+            }
+          }}
+          className={`p-3.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/35 ${
+            kpiFilter === "CLOSING_SOON"
+              ? "border-[#0F766E] bg-[#F0FDFA]/50"
+              : "hover:border-[#CBD5E1]"
+          }`}
+        >
           <div className="text-xs font-medium text-[#64748B]">
             Closing Soon (≤ 5 Days)
           </div>
@@ -389,6 +477,23 @@ export function StartupOpportunitiesView() {
             </Select>
           </div>
 
+          <button
+            type="button"
+            onClick={() => setHideClosed((prev) => !prev)}
+            className={`inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors cursor-pointer ${
+              hideClosed
+                ? "border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]"
+                : "border-[#E2E8F0] bg-white text-[#64748B] hover:border-[#CBD5E1]"
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                hideClosed ? "bg-[#0F766E]" : "bg-[#94A3B8]"
+              }`}
+            />
+            Hide Closed
+          </button>
+
           {hasActiveFilters && (
             <Button
               variant="ghost"
@@ -398,6 +503,8 @@ export function StartupOpportunitiesView() {
                 setClassFilter("ALL");
                 setExemptionFilter("ALL");
                 setSourceFilter("ALL");
+                setHideClosed(true);
+                setKpiFilter("ALL");
                 setDateFilter(INITIAL_DATE_FILTER);
               }}
             >

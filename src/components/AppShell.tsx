@@ -284,7 +284,7 @@ export function AppShell() {
                     if (isMobile) setMobileOpen(false);
                   }}
                   className={cn(
-                    "flex w-full items-center justify-between rounded-md px-2.5 py-2 text-sm transition-colors cursor-pointer",
+                    "flex w-full items-center justify-between rounded-md px-2.5 py-2 text-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/35",
                     active
                       ? "bg-[#F0FDFA] text-[#0F766E] font-medium"
                       : "text-[#334155] hover:bg-[#F8FAFC] hover:text-[#0F172A]",
@@ -337,7 +337,7 @@ export function AppShell() {
                     if (isMobile) setMobileOpen(false);
                   }}
                   className={cn(
-                    "flex w-full items-center justify-between rounded-md px-2.5 py-2 text-sm transition-colors cursor-pointer",
+                    "flex w-full items-center justify-between rounded-md px-2.5 py-2 text-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/35",
                     active
                       ? "bg-[#F0FDFA] text-[#0F766E] font-medium"
                       : "text-[#334155] hover:bg-[#F8FAFC] hover:text-[#0F172A]",
