@@ -11,6 +11,7 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import {
+  AlertPreferences,
   BidSynopsisOverrides,
   CompanyProfile,
   CustomTemplate,
@@ -140,6 +141,8 @@ interface TenderContextValue {
   supabaseConfigured: boolean;
   licenseTier: LicenseTier;
   signOut: () => Promise<void>;
+  alertPreferences: AlertPreferences;
+  updateAlertPreferences: (patch: Partial<AlertPreferences>) => void;
 }
 
 const EDITION_STORAGE_KEY = "tenderiq_workspace_edition_v1";
@@ -152,6 +155,16 @@ const PREPARED_BY_STORAGE_KEY = "tenderiq_prepared_by_v1";
 const SYNOPSIS_OVERRIDES_STORAGE_KEY = "tenderiq_synopsis_overrides_v1";
 const CUSTOM_TEMPLATES_STORAGE_KEY = "tenderiq_custom_templates_v1";
 const CUSTOM_ANSWERS_STORAGE_KEY = "tenderiq_custom_answers_v1";
+const ALERT_PREFS_STORAGE_KEY = "tenderiq_alert_preferences_v1";
+
+const DEFAULT_ALERT_PREFS: AlertPreferences = {
+  emailAlertsEnabled: false,
+  alertEmail: "",
+  frequency: "daily",
+  includeCorrigenda: true,
+  minMatchOnly: true,
+  lastAlertSentAt: null,
+};
 
 const DEFAULT_TRACKED = ["tnd-01", "tnd-02", "tnd-04", "tnd-06"];
 const EMPTY_TENDERS: Tender[] = [];
@@ -283,6 +296,13 @@ const customAnswersStore = createLocalStorageStore<
     Boolean(v && typeof v === "object" && !Array.isArray(v))
 );
 
+const alertPrefsStore = createLocalStorageStore<AlertPreferences>(
+  ALERT_PREFS_STORAGE_KEY,
+  DEFAULT_ALERT_PREFS,
+  (v): v is AlertPreferences =>
+    Boolean(v && typeof v === "object" && "emailAlertsEnabled" in v)
+);
+
 const TenderContext = createContext<TenderContextValue | undefined>(undefined);
 
 export function TenderProvider({ children }: { children: React.ReactNode }) {
@@ -367,6 +387,7 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
               customAnswersMap?: Record<string, CustomTemplateAnswer[]>;
             } | null;
             mafRequests?: MafRequest[] | null;
+            alertPreferences?: Partial<AlertPreferences> | null;
           } | null;
         };
       })
@@ -414,6 +435,18 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
             customAnswersStore.setValue(ws.customTemplate.customAnswersMap);
           }
         }
+        if (ws.alertPreferences && typeof ws.alertPreferences === "object") {
+          alertPrefsStore.setValue({
+            ...DEFAULT_ALERT_PREFS,
+            ...ws.alertPreferences,
+            alertEmail: ws.alertPreferences.alertEmail || data.user.email || "",
+          });
+        } else if (data.user.email && !alertPrefsStore.getSnapshot().alertEmail) {
+          alertPrefsStore.setValue({
+            ...alertPrefsStore.getSnapshot(),
+            alertEmail: data.user.email,
+          });
+        }
       })
       .catch(() => {
         // Offline or unauthenticated
@@ -445,6 +478,7 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
             customTemplates: customTemplatesStore.getSnapshot(),
             customAnswersMap: customAnswersStore.getSnapshot(),
           },
+          alertPreferences: alertPrefsStore.getSnapshot(),
         }),
       }).catch(() => {});
     }, 600);
@@ -517,6 +551,12 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
     customAnswersStore.subscribe,
     customAnswersStore.getSnapshot,
     customAnswersStore.getServerSnapshot
+  );
+
+  const alertPreferences = useSyncExternalStore(
+    alertPrefsStore.subscribe,
+    alertPrefsStore.getSnapshot,
+    alertPrefsStore.getServerSnapshot
   );
 
   const syncPortals = useCallback(async (portals?: PortalConnectorId[]) => {
@@ -792,6 +832,12 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
     scheduleWorkspaceSync();
   };
 
+  const updateAlertPreferences = (patch: Partial<AlertPreferences>) => {
+    const latest = alertPrefsStore.getSnapshot();
+    alertPrefsStore.setValue({ ...latest, ...patch });
+    scheduleWorkspaceSync();
+  };
+
   const evaluatedTenders = useMemo<EvaluatedTender[]>(() => {
     return allTenders.map((tender) => ({
       tender,
@@ -882,6 +928,8 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
         supabaseConfigured,
         licenseTier,
         signOut,
+        alertPreferences,
+        updateAlertPreferences,
       }}
     >
       {children}

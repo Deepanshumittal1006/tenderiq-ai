@@ -89,8 +89,11 @@ CREATE TABLE IF NOT EXISTS public.user_workspaces (
   tracked_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
   custom_template JSONB,
   maf_requests JSONB NOT NULL DEFAULT '[]'::jsonb,
+  alert_preferences JSONB,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.user_workspaces ADD COLUMN IF NOT EXISTS alert_preferences JSONB;
 
 ALTER TABLE public.user_workspaces ENABLE ROW LEVEL SECURITY;
 
@@ -143,3 +146,34 @@ CREATE TRIGGER trg_user_workspaces_updated_at
   BEFORE UPDATE ON public.user_workspaces
   FOR EACH ROW
   EXECUTE FUNCTION public.set_updated_at();
+
+-- 4. Sent Email Alert Deduplication Log (Prevents duplicate alerts unless corrigendum/deadline changes)
+CREATE TABLE IF NOT EXISTS public.sent_alerts (
+  id TEXT PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  tender_id TEXT NOT NULL,
+  alert_fingerprint TEXT NOT NULL,
+  sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (user_id, tender_id, alert_fingerprint)
+);
+
+CREATE INDEX IF NOT EXISTS idx_sent_alerts_user_tender ON public.sent_alerts (user_id, tender_id);
+
+ALTER TABLE public.sent_alerts ENABLE ROW LEVEL SECURITY;
+
+GRANT ALL ON public.sent_alerts TO service_role;
+
+DROP POLICY IF EXISTS "Service role full access to sent_alerts" ON public.sent_alerts;
+CREATE POLICY "Service role full access to sent_alerts"
+  ON public.sent_alerts
+  FOR ALL
+  TO service_role
+  USING (true)
+  WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Users can select own sent_alerts" ON public.sent_alerts;
+CREATE POLICY "Users can select own sent_alerts"
+  ON public.sent_alerts
+  FOR SELECT
+  TO authenticated
+  USING (auth.uid() = user_id);

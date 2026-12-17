@@ -11,6 +11,16 @@ const WorkspacePutSchema = z.object({
   trackedIds: z.array(z.string().max(120)).max(500).optional(),
   customTemplate: z.record(z.string(), z.unknown()).optional(),
   mafRequests: z.array(z.record(z.string(), z.unknown())).max(200).optional(),
+  alertPreferences: z
+    .object({
+      emailAlertsEnabled: z.boolean(),
+      alertEmail: z.string().trim().max(254),
+      frequency: z.enum(["daily", "immediate"]),
+      includeCorrigenda: z.boolean(),
+      minMatchOnly: z.boolean(),
+      lastAlertSentAt: z.string().max(64).nullable(),
+    })
+    .optional(),
 });
 
 export async function GET() {
@@ -88,6 +98,7 @@ export async function GET() {
         mafRequests: Array.isArray(workspace.maf_requests)
           ? workspace.maf_requests
           : null,
+        alertPreferences: workspace.alert_preferences ?? null,
       },
     });
   } catch (err) {
@@ -152,6 +163,9 @@ export async function PUT(req: NextRequest) {
     if (p.trackedIds !== undefined) updateFields.tracked_ids = p.trackedIds;
     if (p.customTemplate !== undefined) updateFields.custom_template = p.customTemplate;
     if (p.mafRequests !== undefined) updateFields.maf_requests = p.mafRequests;
+    if (p.alertPreferences !== undefined) {
+      updateFields.alert_preferences = p.alertPreferences;
+    }
 
     const { error: upsertErr } = await supabase
       .from("user_workspaces")

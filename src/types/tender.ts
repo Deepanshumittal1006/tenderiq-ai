@@ -342,3 +342,14 @@ export interface GrowthScenario {
   workOrderValueLakhs: number;
   workOrderCount: number;
 }
+
+export type AlertFrequency = "daily" | "immediate";
+
+export interface AlertPreferences {
+  emailAlertsEnabled: boolean;
+  alertEmail: string;
+  frequency: AlertFrequency;
+  includeCorrigenda: boolean;
+  minMatchOnly: boolean;
+  lastAlertSentAt: string | null;
+}

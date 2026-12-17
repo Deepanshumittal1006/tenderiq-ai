@@ -1,0 +1,32 @@
+name: Daily Tender & Corrigendum Email Alerts (9:00 AM IST)
+
+on:
+  schedule:
+    # 03:30 UTC = 09:00 AM IST daily
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  send-digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Trigger Daily Alert Digest API
+        env:
+          VERCEL_ALERTS_URL: ${{ secrets.VERCEL_ALERTS_URL }}
+          VERCEL_INGEST_URL: ${{ secrets.VERCEL_INGEST_URL }}
+          INGEST_API_KEY: ${{ secrets.INGEST_API_KEY }}
+        run: |
+          TARGET_URL="$VERCEL_ALERTS_URL"
+          if [ -z "$TARGET_URL" ] && [ -n "$VERCEL_INGEST_URL" ]; then
+            TARGET_URL="${VERCEL_INGEST_URL%/api/ingest/feed}/api/alerts/send-digest"
+          fi
+          if [ -z "$TARGET_URL" ]; then
+            echo "Set VERCEL_ALERTS_URL (or VERCEL_INGEST_URL) in GitHub Secrets."
+            exit 1
+          fi
+          curl --fail --show-error --silent -X POST "$TARGET_URL" \
+            -H "Content-Type: application/json" \
+            -H "x-api-key: $INGEST_API_KEY" \
+            -d '{"mode":"cron"}'
+          echo ""
