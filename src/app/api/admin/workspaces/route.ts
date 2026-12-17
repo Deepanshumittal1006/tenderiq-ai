@@ -15,13 +15,17 @@ interface WorkspaceRow {
   license_tier: string;
   company_profile: { companyName?: string } | null;
   oem_profile: { legalName?: string } | null;
-  alert_preferences: {
+  alert_preferences?: {
     emailAlertsEnabled?: boolean;
     alertEmail?: string;
     lastAlertSentAt?: string | null;
   } | null;
   updated_at: string;
 }
+
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store, max-age=0",
+};
 
 export async function GET(req: NextRequest) {
   const limited = enforceApiRateLimit(req, "admin-workspaces-get", 30, 60_000);
@@ -32,44 +36,133 @@ export async function GET(req: NextRequest) {
 
   const admin = createSupabaseAdminClient();
   if (!admin) {
+    console.error("[admin/workspaces] Database admin client is not configured.");
     return NextResponse.json(
       { error: "Database admin client is not configured." },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 
   try {
-    const [workspacesRes, usersRes, syncRes, alertsRes] = await Promise.all([
-      admin
-        .from("user_workspaces")
-        .select(
-          "user_id, license_tier, company_profile, oem_profile, alert_preferences, updated_at"
-        )
-        .order("updated_at", { ascending: false }),
-      admin.auth.admin.listUsers({ perPage: 1000 }),
-      admin
-        .from("sync_logs")
-        .select("connector_id, portal, status, fetched_count, new_count, updated_count, synced_at")
-        .order("synced_at", { ascending: false })
-        .limit(10),
-      admin.from("sent_alerts").select("id", { count: "exact", head: true }),
-    ]);
+    // Query user_workspaces; gracefully fall back if alert_preferences column is not yet migrated
+    let workspacesData: WorkspaceRow[] | null = null;
+    const primaryRes = await admin
+      .from("user_workspaces")
+      .select(
+        "user_id, license_tier, company_profile, oem_profile, alert_preferences, updated_at"
+      )
+      .order("updated_at", { ascending: false });
 
-    if (workspacesRes.error) {
-      console.error("[/api/admin/workspaces GET] Query error:", workspacesRes.error.code);
-      return NextResponse.json(
-        { error: "Failed to load workspaces." },
-        { status: 500 }
-      );
+    if (primaryRes.error) {
+      console.error("[admin/workspaces] Primary user_workspaces query failed:", {
+        code: primaryRes.error.code,
+        message: primaryRes.error.message,
+      });
+
+      if (primaryRes.error.code === "42703") {
+        const fallbackRes = await admin
+          .from("user_workspaces")
+          .select(
+            "user_id, license_tier, company_profile, oem_profile, updated_at"
+          )
+          .order("updated_at", { ascending: false });
+
+        if (fallbackRes.error) {
+          console.error("[admin/workspaces] Fallback user_workspaces query failed:", {
+            code: fallbackRes.error.code,
+            message: fallbackRes.error.message,
+          });
+          return NextResponse.json(
+            { error: "Failed to load workspaces." },
+            { status: 500, headers: NO_STORE_HEADERS }
+          );
+        }
+        workspacesData = (fallbackRes.data ?? []) as WorkspaceRow[];
+      } else {
+        return NextResponse.json(
+          { error: "Failed to load workspaces." },
+          { status: 500, headers: NO_STORE_HEADERS }
+        );
+      }
+    } else {
+      workspacesData = (primaryRes.data ?? []) as WorkspaceRow[];
     }
 
+    // Non-fatal auth user lookup
     const emailMap = new Map<string, string>();
-    if (!usersRes.error && usersRes.data?.users) {
-      for (const u of usersRes.data.users) {
-        if (u.id && u.email) {
-          emailMap.set(u.id, u.email);
+    try {
+      const usersRes = await admin.auth.admin.listUsers({ perPage: 1000 });
+      if (usersRes.error) {
+        console.error("[admin/workspaces] auth.admin.listUsers failed:", {
+          message: usersRes.error.message,
+        });
+      } else if (usersRes.data?.users) {
+        for (const u of usersRes.data.users) {
+          if (u.id && u.email) {
+            emailMap.set(u.id, u.email);
+          }
         }
       }
+    } catch (authErr) {
+      console.error("[admin/workspaces] auth.admin.listUsers threw:", {
+        message: authErr instanceof Error ? authErr.message : String(authErr),
+      });
+    }
+
+    // Non-fatal sync_logs lookup
+    let latestSync: {
+      portal: string;
+      status: string;
+      fetchedCount: number;
+      syncedAt: string | null;
+    } | null = null;
+    try {
+      const syncRes = await admin
+        .from("sync_logs")
+        .select(
+          "connector_id, portal, status, fetched_count, new_count, updated_count, synced_at"
+        )
+        .order("synced_at", { ascending: false })
+        .limit(1);
+
+      if (syncRes.error) {
+        console.error("[admin/workspaces] sync_logs query failed:", {
+          code: syncRes.error.code,
+          message: syncRes.error.message,
+        });
+      } else if (syncRes.data && syncRes.data.length > 0) {
+        latestSync = {
+          portal: String(syncRes.data[0].portal ?? ""),
+          status: String(syncRes.data[0].status ?? ""),
+          fetchedCount: Number(syncRes.data[0].fetched_count ?? 0),
+          syncedAt: (syncRes.data[0].synced_at as string | null) ?? null,
+        };
+      }
+    } catch (syncErr) {
+      console.error("[admin/workspaces] sync_logs query threw:", {
+        message: syncErr instanceof Error ? syncErr.message : String(syncErr),
+      });
+    }
+
+    // Non-fatal sent_alerts count lookup
+    let sentAlertsCount: number | null = null;
+    try {
+      const alertsRes = await admin
+        .from("sent_alerts")
+        .select("id", { count: "exact", head: true });
+      if (alertsRes.error) {
+        console.error("[admin/workspaces] sent_alerts count failed:", {
+          code: alertsRes.error.code,
+          message: alertsRes.error.message,
+        });
+      } else if (typeof alertsRes.count === "number") {
+        sentAlertsCount = alertsRes.count;
+      }
+    } catch (alertsErr) {
+      console.error("[admin/workspaces] sent_alerts count threw:", {
+        message:
+          alertsErr instanceof Error ? alertsErr.message : String(alertsErr),
+      });
     }
 
     const tierCounts: Record<LicenseTier, number> = {
@@ -79,54 +172,42 @@ export async function GET(req: NextRequest) {
       enterprise: 0,
     };
 
-    const workspaces = ((workspacesRes.data ?? []) as WorkspaceRow[]).map(
-      (row) => {
-        const tier = normalizeLicenseTier(row.license_tier);
-        tierCounts[tier] += 1;
-        return {
-          userId: row.user_id,
-          email: emailMap.get(row.user_id) ?? "Unknown",
-          companyName:
-            row.company_profile?.companyName ||
-            row.oem_profile?.legalName ||
-            "Not Configured",
-          licenseTier: tier,
-          emailAlertsEnabled: Boolean(row.alert_preferences?.emailAlertsEnabled),
-          alertEmail: row.alert_preferences?.alertEmail || null,
-          updatedAt: row.updated_at,
-        };
-      }
-    );
-
-    const latestSync =
-      !syncRes.error && syncRes.data && syncRes.data.length > 0
-        ? {
-            portal: syncRes.data[0].portal as string,
-            status: syncRes.data[0].status as string,
-            fetchedCount: Number(syncRes.data[0].fetched_count ?? 0),
-            syncedAt: syncRes.data[0].synced_at as string | null,
-          }
-        : null;
-
-    const sentAlertsCount =
-      !alertsRes.error && typeof alertsRes.count === "number"
-        ? alertsRes.count
-        : null;
-
-    return NextResponse.json({
-      workspaces,
-      summary: {
-        totalWorkspaces: workspaces.length,
-        tierCounts,
-        latestSync,
-        sentAlertsCount,
-      },
+    const workspaces = workspacesData.map((row) => {
+      const tier = normalizeLicenseTier(row.license_tier);
+      tierCounts[tier] += 1;
+      return {
+        userId: row.user_id,
+        email: emailMap.get(row.user_id) ?? "Unknown",
+        companyName:
+          row.company_profile?.companyName ||
+          row.oem_profile?.legalName ||
+          "Not Configured",
+        licenseTier: tier,
+        emailAlertsEnabled: Boolean(row.alert_preferences?.emailAlertsEnabled),
+        alertEmail: row.alert_preferences?.alertEmail || null,
+        updatedAt: row.updated_at,
+      };
     });
+
+    return NextResponse.json(
+      {
+        workspaces,
+        summary: {
+          totalWorkspaces: workspaces.length,
+          tierCounts,
+          latestSync,
+          sentAlertsCount,
+        },
+      },
+      { headers: NO_STORE_HEADERS }
+    );
   } catch (err) {
-    console.error("[/api/admin/workspaces GET] Unexpected error:", err);
+    console.error("[admin/workspaces] Unexpected GET error:", {
+      message: err instanceof Error ? err.message : String(err),
+    });
     return NextResponse.json(
       { error: "Failed to load admin workspace summary." },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }
@@ -144,7 +225,7 @@ export async function PATCH(req: NextRequest) {
   } catch {
     return NextResponse.json(
       { error: "Invalid JSON request body." },
-      { status: 400 }
+      { status: 400, headers: NO_STORE_HEADERS }
     );
   }
 
@@ -152,15 +233,16 @@ export async function PATCH(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json(
       { error: "Invalid userId or licenseTier." },
-      { status: 400 }
+      { status: 400, headers: NO_STORE_HEADERS }
     );
   }
 
   const admin = createSupabaseAdminClient();
   if (!admin) {
+    console.error("[admin/workspaces] Database admin client is not configured.");
     return NextResponse.json(
       { error: "Database admin client is not configured." },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 
@@ -173,23 +255,31 @@ export async function PATCH(req: NextRequest) {
       .single();
 
     if (error || !data) {
-      console.error("[/api/admin/workspaces PATCH] Update error:", error?.code);
+      console.error("[admin/workspaces] PATCH update error:", {
+        code: error?.code,
+        message: error?.message,
+      });
       return NextResponse.json(
         { error: "Failed to update workspace license tier." },
-        { status: 500 }
+        { status: 500, headers: NO_STORE_HEADERS }
       );
     }
 
-    return NextResponse.json({
-      userId: data.user_id,
-      licenseTier: normalizeLicenseTier(data.license_tier),
-      updatedAt: data.updated_at,
-    });
+    return NextResponse.json(
+      {
+        userId: data.user_id,
+        licenseTier: normalizeLicenseTier(data.license_tier),
+        updatedAt: data.updated_at,
+      },
+      { headers: NO_STORE_HEADERS }
+    );
   } catch (err) {
-    console.error("[/api/admin/workspaces PATCH] Unexpected error:", err);
+    console.error("[admin/workspaces] Unexpected PATCH error:", {
+      message: err instanceof Error ? err.message : String(err),
+    });
     return NextResponse.json(
       { error: "Failed to update workspace license tier." },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }

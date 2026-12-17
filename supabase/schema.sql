@@ -97,6 +97,16 @@ ALTER TABLE public.user_workspaces ADD COLUMN IF NOT EXISTS alert_preferences JS
 
 ALTER TABLE public.user_workspaces ENABLE ROW LEVEL SECURITY;
 
+GRANT ALL ON public.user_workspaces TO service_role;
+
+DROP POLICY IF EXISTS "Service role full access to user_workspaces" ON public.user_workspaces;
+CREATE POLICY "Service role full access to user_workspaces"
+  ON public.user_workspaces
+  FOR ALL
+  TO service_role
+  USING (true)
+  WITH CHECK (true);
+
 DROP POLICY IF EXISTS "Users can select own workspace" ON public.user_workspaces;
 CREATE POLICY "Users can select own workspace"
   ON public.user_workspaces
