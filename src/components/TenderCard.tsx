@@ -17,6 +17,7 @@ import {
   getDaysRemaining,
 } from "@/lib/formatters";
 import { ClassificationBadge } from "@/components/ClassificationBadge";
+import { BID_PIPELINE_META } from "@/lib/pipeline";
 import { TermTooltip } from "@/components/ui/TermTooltip";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -31,7 +32,14 @@ export function TenderCard({ item }: { item: EvaluatedTender }) {
     openTenderTab,
     selectedTenderId,
     deleteCustomTender,
+    pipelineEntries,
   } = useTenderContext();
+
+  const pipelineEntry = pipelineEntries[tender.id];
+  const pipelineMeta =
+    pipelineEntry && pipelineEntry.status !== "new"
+      ? BID_PIPELINE_META[pipelineEntry.status]
+      : null;
 
   const hasActionableGap =
     evaluation.classification === "S5" ||
@@ -89,6 +97,11 @@ export function TenderCard({ item }: { item: EvaluatedTender }) {
           {tender.isUserAnalyzed && (
             <Badge className="bg-[#F0FDFA] text-[#0F766E] border-[#99F6E4]">
               AI Analyzed
+            </Badge>
+          )}
+          {pipelineMeta && (
+            <Badge className={pipelineMeta.badgeClass}>
+              {pipelineMeta.cardLabel}
             </Badge>
           )}
           <span className="font-mono text-xs text-[#64748B]">

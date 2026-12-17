@@ -52,7 +52,11 @@ import { OemDrawerPanel } from "@/components/OemDrawerPanel";
 import { PreBidRepresentationPanel } from "@/components/PreBidRepresentationPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { Select } from "@/components/ui/select";
+import { BID_PIPELINE_META, BID_PIPELINE_STATUSES } from "@/lib/pipeline";
+import { BidPipelineStatus, ParameterStatus } from "@/types/tender";
 import {
   Sheet,
   SheetClose,
@@ -62,7 +66,6 @@ import {
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TermTooltip } from "@/components/ui/TermTooltip";
-import { ParameterStatus } from "@/types/tender";
 import { cn } from "@/lib/utils";
 
 function StatusIcon({ status }: { status: ParameterStatus }) {
@@ -127,6 +130,8 @@ export function TenderDetailDrawer() {
     deleteCustomTender,
     addAnalyzedTender,
     analyzeLiveTender,
+    pipelineEntries,
+    updatePipelineEntry,
   } = useTenderContext();
 
   const docsPdfInputRef = useRef<HTMLInputElement | null>(null);
@@ -352,6 +357,78 @@ export function TenderDetailDrawer() {
               </>
             )}
           </div>
+
+          {/* Bid Decision / Pipeline Control Bar */}
+          {(() => {
+            const entry = pipelineEntries[tender.id];
+            const currentStatus: BidPipelineStatus = entry?.status ?? "new";
+            const currentOwner = entry?.owner ?? "";
+            const currentNote = entry?.note ?? "";
+            return (
+              <div className="mt-2.5 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-[#475569]">
+                    Bid Decision / Pipeline
+                  </span>
+                  {entry?.updatedAt && (
+                    <span className="text-[10px] font-mono text-[#0F766E]">
+                      Saved ·{" "}
+                      {new Date(entry.updatedAt).toLocaleString("en-IN", {
+                        dateStyle: "short",
+                        timeStyle: "short",
+                      })}
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                  <div className="sm:col-span-4">
+                    <Select
+                      aria-label="Bid pipeline status"
+                      value={currentStatus}
+                      onChange={(e) =>
+                        updatePipelineEntry(tender.id, {
+                          status: e.target.value as BidPipelineStatus,
+                        })
+                      }
+                      className="h-8 text-xs bg-white"
+                    >
+                      {BID_PIPELINE_STATUSES.map((st) => (
+                        <option key={st} value={st}>
+                          {BID_PIPELINE_META[st].label}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div className="sm:col-span-3">
+                    <Input
+                      aria-label="Bid owner"
+                      value={currentOwner}
+                      onChange={(e) =>
+                        updatePipelineEntry(tender.id, {
+                          owner: e.target.value,
+                        })
+                      }
+                      placeholder="Owner (e.g. Pre-Sales)"
+                      className="h-8 text-xs bg-white"
+                    />
+                  </div>
+                  <div className="sm:col-span-5">
+                    <Input
+                      aria-label="Review note or reason"
+                      value={currentNote}
+                      onChange={(e) =>
+                        updatePipelineEntry(tender.id, {
+                          note: e.target.value,
+                        })
+                      }
+                      placeholder="Review note (e.g. AVP approved — awaiting MAF)"
+                      className="h-8 text-xs bg-white"
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Clean Tabs */}

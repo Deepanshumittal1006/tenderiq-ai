@@ -8,6 +8,7 @@ import {
   Loader2,
   Mail,
   Send,
+  Kanban,
 } from "lucide-react";
 import { useTenderContext } from "@/context/TenderContext";
 import {
@@ -15,7 +16,12 @@ import {
   formatDeadlineCountdown,
   getDaysRemaining,
 } from "@/lib/formatters";
-import { AlertFrequency } from "@/types/tender";
+import { AlertFrequency, BidPipelineStatus } from "@/types/tender";
+import {
+  ACTIVE_PIPELINE_STATUSES,
+  BID_PIPELINE_META,
+} from "@/lib/pipeline";
+import { ClassificationBadge } from "@/components/ClassificationBadge";
 import { TenderCard } from "@/components/TenderCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,7 +38,12 @@ export function TrackedAlertsView() {
     companyProfile,
     alertPreferences,
     updateAlertPreferences,
+    pipelineEntries,
   } = useTenderContext();
+
+  const [pipelineFilter, setPipelineFilter] = useState<
+    "ALL" | Exclude<BidPipelineStatus, "new">
+  >("ALL");
 
   const [sendingTest, setSendingTest] = useState(false);
   const [testAlertStatus, setTestAlertStatus] = useState<{
@@ -85,6 +96,44 @@ export function TrackedAlertsView() {
     () => evaluatedTenders.filter((i) => trackedIds.includes(i.tender.id)),
     [evaluatedTenders, trackedIds]
   );
+
+  const pipelineItems = useMemo(() => {
+    return evaluatedTenders
+      .map((item) => ({
+        ...item,
+        pipeline: pipelineEntries[item.tender.id],
+      }))
+      .filter((item) => item.pipeline && item.pipeline.status !== "new")
+      .sort((a, b) =>
+        (b.pipeline?.updatedAt ?? "").localeCompare(
+          a.pipeline?.updatedAt ?? ""
+        )
+      );
+  }, [evaluatedTenders, pipelineEntries]);
+
+  const pipelineCounts = useMemo(() => {
+    const counts: Record<Exclude<BidPipelineStatus, "new">, number> = {
+      shortlisted: 0,
+      waiting_oem: 0,
+      go: 0,
+      submitted: 0,
+      won: 0,
+      lost: 0,
+      skipped: 0,
+    };
+    pipelineItems.forEach((item) => {
+      const st = item.pipeline?.status;
+      if (st && st !== "new") counts[st] += 1;
+    });
+    return counts;
+  }, [pipelineItems]);
+
+  const filteredPipeline = useMemo(() => {
+    if (pipelineFilter === "ALL") return pipelineItems;
+    return pipelineItems.filter(
+      (item) => item.pipeline?.status === pipelineFilter
+    );
+  }, [pipelineItems, pipelineFilter]);
 
   const allUpdates = useMemo(() => {
     return evaluatedTenders
@@ -229,6 +278,115 @@ export function TrackedAlertsView() {
             }`}
           >
             {testAlertStatus.message}
+          </div>
+        )}
+      </Card>
+
+      {/* Bid Pipeline Summary & Go / No-Go Board */}
+      <Card className="p-4 sm:p-5 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]">
+              <Kanban className="h-4 w-4 text-[#0F766E]" />
+              Bid Pipeline Summary ({pipelineItems.length})
+            </h3>
+            <p className="mt-0.5 text-xs text-[#64748B]">
+              Track Go / No-Go decisions, bid owners, and review notes across tenders.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <button
+              type="button"
+              onClick={() => setPipelineFilter("ALL")}
+              className={`rounded-md border px-2 py-1 font-medium transition-colors cursor-pointer ${
+                pipelineFilter === "ALL"
+                  ? "border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]"
+                  : "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:border-[#CBD5E1]"
+              }`}
+            >
+              All ({pipelineItems.length})
+            </button>
+            {ACTIVE_PIPELINE_STATUSES.map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() =>
+                  setPipelineFilter(pipelineFilter === st ? "ALL" : st)
+                }
+                className={`rounded-md border px-2 py-1 font-medium transition-colors cursor-pointer ${
+                  pipelineFilter === st
+                    ? "border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]"
+                    : "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:border-[#CBD5E1]"
+                }`}
+              >
+                {BID_PIPELINE_META[st].cardLabel} ({pipelineCounts[st]})
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {filteredPipeline.length === 0 ? (
+          <div className="rounded-md border border-dashed border-[#E2E8F0] bg-[#F8FAFC] px-4 py-6 text-center text-xs text-[#64748B]">
+            No tenders in this pipeline stage yet. Open any tender and set its{" "}
+            <strong className="text-[#0F172A]">Bid Decision / Pipeline</strong>{" "}
+            status in the detail drawer.
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-md border border-[#E2E8F0]">
+            <table className="w-full min-w-[660px] text-left text-xs">
+              <thead className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
+                <tr>
+                  <th className="px-3 py-2">Tender</th>
+                  <th className="px-3 py-2">Eligibility</th>
+                  <th className="px-3 py-2">Pipeline Stage</th>
+                  <th className="px-3 py-2">Owner</th>
+                  <th className="px-3 py-2">Review Note</th>
+                  <th className="px-3 py-2">Updated</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F1F5F9] bg-white">
+                {filteredPipeline.map(({ tender, evaluation, pipeline }) => {
+                  const meta = BID_PIPELINE_META[pipeline.status];
+                  return (
+                    <tr
+                      key={tender.id}
+                      onClick={() => setSelectedTenderId(tender.id)}
+                      className="hover:bg-[#F8FAFC] cursor-pointer transition-colors"
+                    >
+                      <td className="px-3 py-2.5 max-w-[260px]">
+                        <div className="font-medium text-[#0F172A] truncate">
+                          {tender.title}
+                        </div>
+                        <div className="font-mono text-[10px] text-[#64748B]">
+                          {tender.portal} · {tender.tenderNumber}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <ClassificationBadge code={evaluation.classification} />
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <Badge className={meta.badgeClass}>
+                          {meta.cardLabel}
+                        </Badge>
+                      </td>
+                      <td className="px-3 py-2.5 text-[#334155]">
+                        {pipeline.owner || "—"}
+                      </td>
+                      <td className="px-3 py-2.5 text-[#64748B] max-w-[240px] truncate">
+                        {pipeline.note || "—"}
+                      </td>
+                      <td className="px-3 py-2.5 font-mono text-[10px] text-[#64748B]">
+                        {pipeline.updatedAt
+                          ? new Date(pipeline.updatedAt).toLocaleDateString(
+                              "en-IN"
+                            )
+                          : "—"}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         )}
       </Card>

@@ -12,6 +12,7 @@ import React, {
 } from "react";
 import {
   AlertPreferences,
+  BidPipelineEntry,
   BidSynopsisOverrides,
   CompanyProfile,
   CustomTemplate,
@@ -155,6 +156,11 @@ interface TenderContextValue {
   signOut: () => Promise<void>;
   alertPreferences: AlertPreferences;
   updateAlertPreferences: (patch: Partial<AlertPreferences>) => void;
+  pipelineEntries: Record<string, BidPipelineEntry>;
+  updatePipelineEntry: (
+    tenderId: string,
+    patch: Partial<BidPipelineEntry>
+  ) => void;
 }
 
 const EDITION_STORAGE_KEY = "tenderiq_workspace_edition_v1";
@@ -168,6 +174,7 @@ const SYNOPSIS_OVERRIDES_STORAGE_KEY = "tenderiq_synopsis_overrides_v1";
 const CUSTOM_TEMPLATES_STORAGE_KEY = "tenderiq_custom_templates_v1";
 const CUSTOM_ANSWERS_STORAGE_KEY = "tenderiq_custom_answers_v1";
 const ALERT_PREFS_STORAGE_KEY = "tenderiq_alert_preferences_v1";
+const PIPELINE_STORAGE_KEY = "tenderiq_pipeline_entries_v1";
 
 const DEFAULT_ALERT_PREFS: AlertPreferences = {
   emailAlertsEnabled: false,
@@ -183,6 +190,7 @@ const EMPTY_TENDERS: Tender[] = [];
 const EMPTY_OVERRIDES: Record<string, BidSynopsisOverrides> = {};
 const EMPTY_TEMPLATES: CustomTemplate[] = [];
 const EMPTY_ANSWERS_MAP: Record<string, CustomTemplateAnswer[]> = {};
+const EMPTY_PIPELINE: Record<string, BidPipelineEntry> = {};
 
 function createLocalStorageStore<T>(
   key: string,
@@ -299,6 +307,15 @@ const customTemplatesStore = createLocalStorageStore<CustomTemplate[]>(
   (v): v is CustomTemplate[] => Array.isArray(v)
 );
 
+const pipelineStore = createLocalStorageStore<
+  Record<string, BidPipelineEntry>
+>(
+  PIPELINE_STORAGE_KEY,
+  EMPTY_PIPELINE,
+  (v): v is Record<string, BidPipelineEntry> =>
+    Boolean(v && typeof v === "object" && !Array.isArray(v))
+);
+
 const customAnswersStore = createLocalStorageStore<
   Record<string, CustomTemplateAnswer[]>
 >(
@@ -412,6 +429,7 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
               synopsisOverrides?: Record<string, BidSynopsisOverrides>;
               customTemplates?: CustomTemplate[];
               customAnswersMap?: Record<string, CustomTemplateAnswer[]>;
+              pipelineEntries?: Record<string, BidPipelineEntry>;
             } | null;
             mafRequests?: MafRequest[] | null;
             alertPreferences?: Partial<AlertPreferences> | null;
@@ -462,6 +480,9 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
           if (ws.customTemplate.customAnswersMap) {
             customAnswersStore.setValue(ws.customTemplate.customAnswersMap);
           }
+          if (ws.customTemplate.pipelineEntries) {
+            pipelineStore.setValue(ws.customTemplate.pipelineEntries);
+          }
         }
         if (ws.alertPreferences && typeof ws.alertPreferences === "object") {
           alertPrefsStore.setValue({
@@ -505,6 +526,7 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
             synopsisOverrides: synopsisOverridesStore.getSnapshot(),
             customTemplates: customTemplatesStore.getSnapshot(),
             customAnswersMap: customAnswersStore.getSnapshot(),
+            pipelineEntries: pipelineStore.getSnapshot(),
           },
           alertPreferences: alertPrefsStore.getSnapshot(),
         }),
@@ -586,6 +608,28 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
     alertPrefsStore.subscribe,
     alertPrefsStore.getSnapshot,
     alertPrefsStore.getServerSnapshot
+  );
+
+  const pipelineEntries = useSyncExternalStore(
+    pipelineStore.subscribe,
+    pipelineStore.getSnapshot,
+    pipelineStore.getServerSnapshot
+  );
+
+  const updatePipelineEntry = useCallback(
+    (tenderId: string, patch: Partial<BidPipelineEntry>) => {
+      const current = pipelineStore.getSnapshot();
+      const existing = current[tenderId];
+      const next: BidPipelineEntry = {
+        status: patch.status ?? existing?.status ?? "new",
+        owner: patch.owner ?? existing?.owner ?? "",
+        note: patch.note ?? existing?.note ?? "",
+        updatedAt: new Date().toISOString(),
+      };
+      pipelineStore.setValue({ ...current, [tenderId]: next });
+      scheduleWorkspaceSync();
+    },
+    [scheduleWorkspaceSync]
   );
 
   const syncPortals = useCallback(async (portals?: PortalConnectorId[]) => {
@@ -963,6 +1007,8 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
         signOut,
         alertPreferences,
         updateAlertPreferences,
+        pipelineEntries,
+        updatePipelineEntry,
       }}
     >
       {children}

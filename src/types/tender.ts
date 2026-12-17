@@ -376,3 +376,20 @@ export interface AlertPreferences {
   minMatchOnly: boolean;
   lastAlertSentAt: string | null;
 }
+
+export type BidPipelineStatus =
+  | "new"
+  | "shortlisted"
+  | "waiting_oem"
+  | "go"
+  | "submitted"
+  | "won"
+  | "lost"
+  | "skipped";
+
+export interface BidPipelineEntry {
+  status: BidPipelineStatus;
+  owner: string;
+  note: string;
+  updatedAt: string;
+}
