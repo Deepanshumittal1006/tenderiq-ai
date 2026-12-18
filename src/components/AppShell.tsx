@@ -183,42 +183,59 @@ export function AppShell() {
   const renderSidebarContent = (isMobile = false) => (
     <div className="flex h-full flex-col bg-white">
       {/* Brand Header */}
-      <div className="flex h-14 items-center justify-between border-b border-[#E2E8F0] px-3.5">
-        <div className="flex items-center gap-2.5 overflow-hidden">
-          <BrandLogo size={28} />
-          {(!collapsed || isMobile) && (
-            <BrandWordmark
-              subtitle={
-                edition === "oem"
-                  ? "OEM Edition"
-                  : "Procurement Intelligence"
-              }
-            />
-          )}
-        </div>
-
-        {isMobile ? (
+      <div
+        className={cn(
+          "flex h-14 items-center border-b border-[#E2E8F0]",
+          collapsed && !isMobile ? "justify-center px-2" : "justify-between px-3.5"
+        )}
+      >
+        {collapsed && !isMobile ? (
           <button
             type="button"
-            aria-label="Close navigation"
-            onClick={() => setMobileOpen(false)}
-            className="rounded-md p-1 text-[#64748B] hover:bg-[#F1F5F9] cursor-pointer"
+            aria-label="Expand sidebar"
+            title="Expand sidebar"
+            onClick={() => setCollapsed(false)}
+            className="group relative mx-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-lg hover:bg-[#F1F5F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/35 cursor-pointer transition-colors"
           >
-            <X className="h-4 w-4" />
+            <span className="flex shrink-0 items-center justify-center transition-opacity duration-150 group-hover:opacity-0">
+              <BrandLogo size={26} />
+            </span>
+            <PanelLeftOpen className="absolute h-4 w-4 text-[#0F766E] opacity-0 transition-opacity duration-150 group-hover:opacity-100" />
           </button>
         ) : (
-          <button
-            type="button"
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            onClick={() => setCollapsed((c) => !c)}
-            className="hidden lg:inline-flex rounded-md p-1 text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A] cursor-pointer"
-          >
-            {collapsed ? (
-              <PanelLeftOpen className="h-4 w-4" />
+          <>
+            <div className="flex items-center gap-2.5 overflow-hidden">
+              <BrandLogo size={28} className="shrink-0" />
+              <BrandWordmark
+                subtitle={
+                  edition === "oem"
+                    ? "OEM Edition"
+                    : "Procurement Intelligence"
+                }
+              />
+            </div>
+
+            {isMobile ? (
+              <button
+                type="button"
+                aria-label="Close navigation"
+                onClick={() => setMobileOpen(false)}
+                className="shrink-0 rounded-md p-1 text-[#64748B] hover:bg-[#F1F5F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/35 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
             ) : (
-              <PanelLeftClose className="h-4 w-4" />
+              <button
+                type="button"
+                aria-label="Collapse sidebar"
+                title="Collapse sidebar"
+                onClick={() => setCollapsed(true)}
+                className="hidden lg:inline-flex shrink-0 rounded-md p-1 text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/35 cursor-pointer"
+              >
+                <PanelLeftClose className="h-4 w-4" />
+              </button>
             )}
-          </button>
+          </>
         )}
       </div>
 
