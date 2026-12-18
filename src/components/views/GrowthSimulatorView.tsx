@@ -239,6 +239,87 @@ export function GrowthSimulatorView() {
         })}
       </div>
 
+      {/* Scenario A -> D Pipeline Value Bar Chart */}
+      <Card className="p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-[#0F172A]">
+              Pipeline Value Unlock (Scenario A → D)
+            </h3>
+            <p className="text-xs text-[#64748B]">
+              Proportional addressable tender value across turnover &amp; work-order milestones.
+            </p>
+          </div>
+          <span className="font-mono text-[11px] text-[#64748B]">
+            {analyzedTenders.length} analyzed tenders
+          </span>
+        </div>
+
+        <div className="space-y-2.5">
+          {(() => {
+            const maxPipelineValue = Math.max(
+              ...scenarioMatrix.map((c) => c.totalValue),
+              1
+            );
+            return scenarioMatrix.map((col) => {
+              const isCurrent = col.scenario.id === currentScenarioId;
+              const pct =
+                col.totalValue > 0
+                  ? Math.max(2, Math.round((col.totalValue / maxPipelineValue) * 100))
+                  : 0;
+              return (
+                <div
+                  key={`bar-${col.scenario.id}`}
+                  className="grid grid-cols-[96px_1fr_92px] sm:grid-cols-[120px_1fr_110px] items-center gap-3 text-xs"
+                >
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span
+                      className={cn(
+                        "font-mono font-semibold",
+                        isCurrent ? "text-[#0F766E]" : "text-[#334155]"
+                      )}
+                    >
+                      {col.scenario.id}
+                    </span>
+                    <span className="text-[11px] text-[#64748B] tabular-nums">
+                      ({col.eligibleCount}/{analyzedTenders.length})
+                    </span>
+                    {isCurrent && (
+                      <span className="hidden sm:inline-block rounded-full bg-[#F0FDFA] text-[#0F766E] border border-[#0F766E]/30 px-1.5 py-0 text-[9px] font-semibold">
+                        Current
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#F1F5F9]">
+                    <div
+                      className={cn(
+                        "h-full rounded-full transition-all duration-500",
+                        isCurrent
+                          ? "bg-[#0F766E] shadow-[0_0_0_1px_rgba(15,118,110,0.2)]"
+                          : "bg-[#14B8A6]/75"
+                      )}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+
+                  <div
+                    className={cn(
+                      "text-right font-mono text-xs tabular-nums",
+                      isCurrent
+                        ? "font-semibold text-[#0F766E]"
+                        : "font-medium text-[#0F172A]"
+                    )}
+                  >
+                    {formatINRFromLakhs(col.totalValue)}
+                  </div>
+                </div>
+              );
+            });
+          })()}
+        </div>
+      </Card>
+
       {/* Tender-by-Tender Progression Matrix */}
       <Card className="overflow-hidden">
         <div className="border-b border-[#E2E8F0] px-4 py-3">

@@ -33,6 +33,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/components/ui/ToastProvider";
 
 interface PreBidRepresentationPanelProps {
   tender: Tender;
@@ -45,6 +46,7 @@ export function PreBidRepresentationPanel({
   evaluation,
   companyProfile,
 }: PreBidRepresentationPanelProps) {
+  const { showToast } = useToast();
   const [draft, setDraft] = useState<PreBidDraft | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
@@ -161,6 +163,7 @@ export function PreBidRepresentationPanel({
     const text = `Subject: ${draft.emailSubject}\n\n${draft.emailBody}`;
     await navigator.clipboard.writeText(text);
     setCopiedEmail(true);
+    showToast("Pre-bid email copied to clipboard");
     setTimeout(() => setCopiedEmail(false), 1800);
   };
 
@@ -188,6 +191,7 @@ export function PreBidRepresentationPanel({
     );
     await navigator.clipboard.writeText([header, ...rows].join("\n"));
     setCopiedTable(true);
+    showToast("Pre-bid query table copied");
     setTimeout(() => setCopiedTable(false), 1800);
   };
 

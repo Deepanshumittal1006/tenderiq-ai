@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Bell,
@@ -144,6 +144,7 @@ export function AppShell() {
   const [analyzerOpen, setAnalyzerOpen] = useState(false);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const eligibleCount = evaluatedTenders.filter(
     (e) => e.evaluation.eligibleToBid
@@ -164,6 +165,20 @@ export function AppShell() {
       (activeNav === "all-tenders" ||
         activeNav === "startup-opportunities")) ||
     (edition === "oem" && oemNav === "oem-radar");
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (showSearch) {
+          searchInputRef.current?.focus();
+          searchInputRef.current?.select();
+        }
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showSearch]);
 
   const renderSidebarContent = (isMobile = false) => (
     <div className="flex h-full flex-col bg-white">
@@ -540,11 +555,20 @@ export function AppShell() {
               <div className="relative hidden md:block flex-1 min-w-[160px] max-w-xs">
                 <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-[#94A3B8]" />
                 <Input
+                  ref={searchInputRef}
                   value={globalSearch}
                   onChange={(e) => setGlobalSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      e.currentTarget.blur();
+                    }
+                  }}
                   placeholder="Search tenders, IDs, departments..."
-                  className="pl-8 h-8 text-xs bg-[#F8FAFC]"
+                  className="pl-8 pr-14 h-8 text-xs bg-[#F8FAFC]"
                 />
+                <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 hidden sm:inline-flex text-[11px] font-sans text-[#94A3B8] border border-[#E2E8F0] bg-white rounded px-1.5 py-0.5">
+                  Ctrl K
+                </kbd>
               </div>
             )}
 

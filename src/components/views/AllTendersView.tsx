@@ -40,6 +40,13 @@ export function AllTendersView() {
   const [sortBy, setSortBy] = useState<"score" | "deadline" | "published">(
     "score"
   );
+  const [pagination, setPagination] = useState<{ key: string; limit: number }>({
+    key: "",
+    limit: 20,
+  });
+
+  const filterKey = `${globalSearch}|${portalFilter}|${domainFilter}|${classFilter}|${sourceFilter}|${hideClosed}|${sortBy}|${dateFilter.preset}|${dateFilter.fromDate}|${dateFilter.toDate}`;
+  const visibleLimit = pagination.key === filterKey ? pagination.limit : 20;
 
   const filtered = useMemo(() => {
     const q = globalSearch.trim().toLowerCase();
@@ -289,7 +296,28 @@ export function AllTendersView() {
             </p>
           </Card>
         ) : (
-          filtered.map((item) => <TenderCard key={item.tender.id} item={item} />)
+          <>
+            {filtered.slice(0, visibleLimit).map((item) => (
+              <TenderCard key={item.tender.id} item={item} />
+            ))}
+            {filtered.length > visibleLimit && (
+              <div className="flex justify-center pt-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setPagination({
+                      key: filterKey,
+                      limit: visibleLimit + 20,
+                    })
+                  }
+                  className="bg-white text-xs text-[#334155] hover:border-[#0F766E] hover:text-[#0F766E]"
+                >
+                  Show 20 more ({filtered.length - visibleLimit} remaining)
+                </Button>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

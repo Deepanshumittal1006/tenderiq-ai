@@ -69,6 +69,13 @@ export function StartupOpportunitiesView() {
   const [kpiFilter, setKpiFilter] = useState<KpiFilter>("ALL");
   const [policyKbOpen, setPolicyKbOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [pagination, setPagination] = useState<{ key: string; limit: number }>({
+    key: "",
+    limit: 20,
+  });
+
+  const filterKey = `${globalSearch}|${portalFilter}|${classFilter}|${exemptionFilter}|${sourceFilter}|${hideClosed}|${sortBy}|${kpiFilter}|${dateFilter.preset}|${dateFilter.fromDate}|${dateFilter.toDate}`;
+  const visibleLimit = pagination.key === filterKey ? pagination.limit : 20;
 
   // Startup Opportunities focuses on S1-S6 (actionable & clarification-ready)
   const startupPool = useMemo(
@@ -539,9 +546,28 @@ export function StartupOpportunitiesView() {
             </p>
           </Card>
         ) : (
-          filtered.map((item) => (
-            <TenderCard key={item.tender.id} item={item} />
-          ))
+          <>
+            {filtered.slice(0, visibleLimit).map((item) => (
+              <TenderCard key={item.tender.id} item={item} />
+            ))}
+            {filtered.length > visibleLimit && (
+              <div className="flex justify-center pt-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setPagination({
+                      key: filterKey,
+                      limit: visibleLimit + 20,
+                    })
+                  }
+                  className="bg-white text-xs text-[#334155] hover:border-[#0F766E] hover:text-[#0F766E]"
+                >
+                  Show 20 more ({filtered.length - visibleLimit} remaining)
+                </Button>
+              </div>
+            )}
+          </>
         )}
       </div>
 

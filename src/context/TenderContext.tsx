@@ -43,6 +43,8 @@ import {
 import { evaluateOemTenderMatch } from "@/lib/oem-matcher";
 import { deletePdfBlob } from "@/lib/pdf-storage";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { BID_PIPELINE_META } from "@/lib/pipeline";
+import { useToast } from "@/components/ui/ToastProvider";
 import {
   LICENSE_TIER_META,
   LicenseTier,
@@ -346,6 +348,7 @@ const alertPrefsStore = createLocalStorageStore<AlertPreferences>(
 const TenderContext = createContext<TenderContextValue | undefined>(undefined);
 
 export function TenderProvider({ children }: { children: React.ReactNode }) {
+  const { showToast } = useToast();
   const [activeNav, setActiveNav] = useState<NavSection>(
     "startup-opportunities"
   );
@@ -644,8 +647,15 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
       };
       pipelineStore.setValue({ ...current, [tenderId]: next });
       scheduleWorkspaceSync();
+      if (patch.status) {
+        const label =
+          patch.status === "new"
+            ? "New"
+            : BID_PIPELINE_META[patch.status]?.cardLabel ?? patch.status;
+        showToast(`Pipeline updated: ${label}`);
+      }
     },
-    [scheduleWorkspaceSync]
+    [scheduleWorkspaceSync, showToast]
   );
 
   const vaultDocuments = useSyncExternalStore(
@@ -668,8 +678,13 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
       );
       vaultDocumentsStore.setValue(next);
       scheduleWorkspaceSync();
+      if (patch.hasFile === true) {
+        showToast("Document marked Ready");
+      } else if (patch.hasFile === false) {
+        showToast("Document status cleared", "info");
+      }
     },
-    [scheduleWorkspaceSync]
+    [scheduleWorkspaceSync, showToast]
   );
 
   const syncPortals = useCallback(async (portals?: PortalConnectorId[]) => {
@@ -889,6 +904,10 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
       : [...latest, tenderId];
     trackedStore.setValue(next);
     scheduleWorkspaceSync();
+    showToast(
+      exists ? "Removed from bookmarks" : "Tender bookmarked",
+      exists ? "info" : "success"
+    );
   };
 
   const setPreparedBy = (name: string) => {
