@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { ArrowRight, TrendingUp } from "lucide-react";
 import { useTenderContext } from "@/context/TenderContext";
 import { GROWTH_SCENARIOS } from "@/data/presets";
-import { MOCK_TENDERS } from "@/data/mock-tenders";
 import { evaluateTenderEligibility } from "@/lib/eligibility-engine";
 import { formatINRFromLakhs } from "@/lib/formatters";
 import { CompanyProfile, GrowthScenario, WorkOrder } from "@/types/tender";
@@ -17,7 +16,8 @@ function buildSimulatedProfile(
   base: CompanyProfile,
   scenario: GrowthScenario,
   includeUdyam: boolean,
-  includeIso27001: boolean
+  includeIso27001: boolean,
+  includeCertIn: boolean
 ): CompanyProfile {
   const workOrders: WorkOrder[] = Array.from(
     { length: scenario.workOrderCount },
@@ -34,6 +34,9 @@ function buildSimulatedProfile(
   const certs = [...base.certifications];
   if (includeIso27001 && !certs.includes("ISO 27001")) {
     certs.push("ISO 27001");
+  }
+  if (includeCertIn && !certs.includes("CERT-In Empanelled")) {
+    certs.push("CERT-In Empanelled");
   }
 
   return {
@@ -56,10 +59,50 @@ function buildSimulatedProfile(
   };
 }
 
+function findCurrentScenarioId(
+  profile: CompanyProfile,
+  avgTurnoverLakhs: number
+): GrowthScenario["id"] {
+  const maxWoLakhs = profile.workOrders.length
+    ? Math.max(...profile.workOrders.map((wo) => wo.valueLakhs))
+    : 0;
+  const woCount = profile.workOrders.length;
+
+  let bestId: GrowthScenario["id"] = GROWTH_SCENARIOS[0].id;
+  let bestDistance = Number.POSITIVE_INFINITY;
+
+  for (const s of GROWTH_SCENARIOS) {
+    const distance =
+      Math.abs(avgTurnoverLakhs - s.turnoverLakhs) / 100 +
+      Math.abs(maxWoLakhs - s.workOrderValueLakhs) / 50 +
+      Math.abs(woCount - s.workOrderCount);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      bestId = s.id;
+    }
+  }
+  return bestId;
+}
+
 export function GrowthSimulatorView() {
-  const { companyProfile, setSelectedTenderId } = useTenderContext();
+  const { allTenders, avgTurnoverLakhs, companyProfile, setSelectedTenderId } =
+    useTenderContext();
   const [simUdyam, setSimUdyam] = useState(false);
   const [simIso27001, setSimIso27001] = useState(false);
+  const [simCertIn, setSimCertIn] = useState(false);
+
+  const analyzedTenders = useMemo(
+    () =>
+      allTenders.filter(
+        (tender) => !tender.isLiveSynced || tender.aiDeepAnalyzed === true
+      ),
+    [allTenders]
+  );
+
+  const currentScenarioId = useMemo(
+    () => findCurrentScenarioId(companyProfile, avgTurnoverLakhs),
+    [companyProfile, avgTurnoverLakhs]
+  );
 
   const scenarioMatrix = useMemo(() => {
     return GROWTH_SCENARIOS.map((scenario) => {
@@ -67,9 +110,10 @@ export function GrowthSimulatorView() {
         companyProfile,
         scenario,
         simUdyam,
-        simIso27001
+        simIso27001,
+        simCertIn
       );
-      const evals = MOCK_TENDERS.map((tender) => ({
+      const evals = analyzedTenders.map((tender) => ({
         tender,
         evaluation: evaluateTenderEligibility(tender, simProfile),
       }));
@@ -90,7 +134,7 @@ export function GrowthSimulatorView() {
         totalValue,
       };
     });
-  }, [companyProfile, simUdyam, simIso27001]);
+  }, [analyzedTenders, companyProfile, simUdyam, simIso27001, simCertIn]);
 
   const baseValue = scenarioMatrix[0]?.totalValue ?? 0;
 
@@ -115,6 +159,9 @@ export function GrowthSimulatorView() {
                 </strong>
                 .
               </p>
+              <p className="text-[11px] text-[#64748B] mt-0.5">
+                Simulating {analyzedTenders.length} fully analyzed tender(s) (run AI Deep Analysis on live tenders to include them here).
+              </p>
             </div>
           </div>
 
@@ -126,6 +173,10 @@ export function GrowthSimulatorView() {
             <label className="flex items-center gap-2 cursor-pointer">
               <Switch checked={simIso27001} onCheckedChange={setSimIso27001} />
               <span className="text-[#334155]">+ Add ISO 27001</span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <Switch checked={simCertIn} onCheckedChange={setSimCertIn} />
+              <span className="text-[#334155]">+ Add CERT-In Empanelled</span>
             </label>
           </div>
         </div>
@@ -143,10 +194,17 @@ export function GrowthSimulatorView() {
                 idx === 3 && "border-[#99F6E4] bg-[#F0FDFA]/25"
               )}
             >
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-xs font-semibold text-[#0F766E]">
-                  {col.scenario.label}
-                </span>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-mono text-xs font-semibold text-[#0F766E]">
+                    {col.scenario.label}
+                  </span>
+                  {col.scenario.id === currentScenarioId && (
+                    <span className="rounded-full bg-[#F0FDFA] text-[#0F766E] border border-[#0F766E]/30 px-2 py-0.5 text-[10px] font-semibold">
+                      Current
+                    </span>
+                  )}
+                </div>
                 {idx > 0 && deltaLakhs > 0 && (
                   <span className="rounded bg-[#ECFDF5] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[#065F46]">
                     +{formatINRFromLakhs(deltaLakhs)}
@@ -160,7 +218,7 @@ export function GrowthSimulatorView() {
                 <div>
                   <div className="text-[11px] text-[#64748B]">Eligible Bids</div>
                   <div className="text-xl font-semibold text-[#0F172A] tabular-nums">
-                    {col.eligibleCount} / {MOCK_TENDERS.length}
+                    {col.eligibleCount} / {analyzedTenders.length}
                   </div>
                 </div>
                 <div className="text-right">
@@ -213,7 +271,7 @@ export function GrowthSimulatorView() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E8F0] bg-white">
-              {MOCK_TENDERS.map((tender, tIdx) => {
+              {analyzedTenders.map((tender, tIdx) => {
                 const cA = scenarioMatrix[0].evals[tIdx].evaluation.classification;
                 const cB = scenarioMatrix[1].evals[tIdx].evaluation.classification;
                 const cC = scenarioMatrix[2].evals[tIdx].evaluation.classification;
