@@ -30,6 +30,10 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 
+function formatDisplayTitle(title: string): string {
+  return title.replace(/([^\s])(RA NO:)/gi, "$1 $2");
+}
+
 export function TrackedAlertsView() {
   const {
     evaluatedTenders,
@@ -44,6 +48,8 @@ export function TrackedAlertsView() {
   const [pipelineFilter, setPipelineFilter] = useState<
     "ALL" | Exclude<BidPipelineStatus, "new">
   >("ALL");
+  const [showAllUpdates, setShowAllUpdates] = useState(false);
+  const [showAllDeadlines, setShowAllDeadlines] = useState(false);
 
   const [sendingTest, setSendingTest] = useState(false);
   const [testAlertStatus, setTestAlertStatus] = useState<{
@@ -170,7 +176,7 @@ export function TrackedAlertsView() {
             </div>
             <div>
               <h3 className="text-sm font-semibold text-[#0F172A]">
-                Email Alert Settings (Daily 9:00 AM IST Digest)
+                Email Alert Settings
               </h3>
               <p className="text-xs text-[#64748B]">
                 Get automatic email alerts for newly synced matching tenders and
@@ -355,7 +361,7 @@ export function TrackedAlertsView() {
                     >
                       <td className="px-3 py-2.5 max-w-[260px]">
                         <div className="font-medium text-[#0F172A] truncate">
-                          {tender.title}
+                          {formatDisplayTitle(tender.title)}
                         </div>
                         <div className="font-mono text-[10px] text-[#64748B]">
                           {tender.portal} · {tender.tenderNumber}
@@ -402,40 +408,63 @@ export function TrackedAlertsView() {
             </h3>
           </div>
           <div className="mt-3 space-y-2.5">
-            {allUpdates.map(({ tender, upd }) => (
-              <div
-                key={upd.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => setSelectedTenderId(tender.id)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setSelectedTenderId(tender.id);
-                  }
-                }}
-                className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC]/60 p-3 hover:border-[#CBD5E1] cursor-pointer transition-colors"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Badge className="bg-[#F0F9FF] text-[#075985] border-[#BAE6FD]">
-                      {upd.type}
-                    </Badge>
-                    <span className="font-mono text-xs text-[#64748B]">
-                      {tender.tenderNumber}
-                    </span>
+            {(showAllUpdates ? allUpdates : allUpdates.slice(0, 5)).map(
+              ({ tender, upd }) => {
+                const refText = tender.tenderNumber?.trim();
+                const showRef = Boolean(
+                  refText && refText.toLowerCase() !== "not mentioned"
+                );
+                return (
+                  <div
+                    key={upd.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setSelectedTenderId(tender.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelectedTenderId(tender.id);
+                      }
+                    }}
+                    className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC]/60 p-3 hover:border-[#CBD5E1] cursor-pointer transition-colors"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Badge className="bg-[#F0F9FF] text-[#075985] border-[#BAE6FD]">
+                          {upd.type}
+                        </Badge>
+                        {showRef && (
+                          <span className="font-mono text-xs text-[#64748B]">
+                            {refText}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-xs text-[#64748B] tabular-nums">
+                        {formatDateIST(upd.date)}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 text-xs font-semibold text-[#0F172A]">
+                      {formatDisplayTitle(tender.title)}
+                    </div>
+                    <p className="mt-1 text-xs text-[#334155]">{upd.summary}</p>
                   </div>
-                  <span className="text-xs text-[#64748B] tabular-nums">
-                    {formatDateIST(upd.date)}
-                  </span>
-                </div>
-                <div className="mt-1.5 text-xs font-semibold text-[#0F172A]">
-                  {tender.title}
-                </div>
-                <p className="mt-1 text-xs text-[#334155]">{upd.summary}</p>
-              </div>
-            ))}
+                );
+              }
+            )}
           </div>
+          {allUpdates.length > 5 && (
+            <div className="mt-3 pt-2 border-t border-[#F1F5F9]">
+              <button
+                type="button"
+                onClick={() => setShowAllUpdates((prev) => !prev)}
+                className="text-xs font-medium text-[#0F766E] hover:underline cursor-pointer"
+              >
+                {showAllUpdates
+                  ? "Show less"
+                  : `Show all (${allUpdates.length})`}
+              </button>
+            </div>
+          )}
         </Card>
 
         <Card className="p-5">
@@ -444,7 +473,10 @@ export function TrackedAlertsView() {
             Closing Within 7 Days ({urgentDeadlines.length})
           </h3>
           <div className="mt-3 space-y-2.5">
-            {urgentDeadlines.map(({ tender }) => (
+            {(showAllDeadlines
+              ? urgentDeadlines
+              : urgentDeadlines.slice(0, 5)
+            ).map(({ tender }) => (
               <div
                 key={tender.id}
                 role="button"
@@ -467,11 +499,24 @@ export function TrackedAlertsView() {
                   </span>
                 </div>
                 <div className="mt-1 text-xs font-medium text-[#0F172A] line-clamp-2">
-                  {tender.title}
+                  {formatDisplayTitle(tender.title)}
                 </div>
               </div>
             ))}
           </div>
+          {urgentDeadlines.length > 5 && (
+            <div className="mt-3 pt-2 border-t border-[#F1F5F9]">
+              <button
+                type="button"
+                onClick={() => setShowAllDeadlines((prev) => !prev)}
+                className="text-xs font-medium text-[#0F766E] hover:underline cursor-pointer"
+              >
+                {showAllDeadlines
+                  ? "Show less"
+                  : `Show all (${urgentDeadlines.length})`}
+              </button>
+            </div>
+          )}
         </Card>
       </div>
 
