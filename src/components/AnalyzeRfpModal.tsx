@@ -6,6 +6,7 @@ import {
   AlertCircle,
   CheckCircle2,
   FileUp,
+  Link2,
   Loader2,
   Sparkles,
   X,
@@ -15,7 +16,14 @@ import {
   formatClientUploadError,
   uploadAndAnalyzeRfpPdf,
 } from "@/lib/pdf-upload-client";
+import { sanitizeExternalHttpUrl } from "@/lib/security/safe-url";
+import {
+  checkTenderUpdatesOnServer,
+  mergeUpdateCheckIntoTender,
+} from "@/lib/tender-update-watch";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/ToastProvider";
 import { cn } from "@/lib/utils";
 
 type StepState = "idle" | "uploading" | "extracting" | "evaluating" | "done" | "error";
@@ -27,17 +35,24 @@ export function AnalyzeRfpModal({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { companyProfile, addAnalyzedTender, setSelectedTenderId } =
-    useTenderContext();
+  const {
+    companyProfile,
+    addAnalyzedTender,
+    updateTenderRecord,
+    setSelectedTenderId,
+  } = useTenderContext();
+  const { showToast } = useToast();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [sourceUrlInput, setSourceUrlInput] = useState("");
   const [dragActive, setDragActive] = useState(false);
   const [step, setStep] = useState<StepState>("idle");
   const [errorMsg, setErrorMsg] = useState("");
 
   const resetModal = () => {
     setSelectedFile(null);
+    setSourceUrlInput("");
     setStep("idle");
     setErrorMsg("");
   };
@@ -58,16 +73,81 @@ export function AnalyzeRfpModal({
   const handleAnalyze = async () => {
     if (!selectedFile) return;
     setErrorMsg("");
+
+    const trimmedUrl = sourceUrlInput.trim();
+    const safeSourceUrl = trimmedUrl
+      ? sanitizeExternalHttpUrl(trimmedUrl)
+      : null;
+    if (trimmedUrl && !safeSourceUrl) {
+      setErrorMsg(
+        "Please enter a valid public HTTP/HTTPS official tender portal URL, or leave it blank."
+      );
+      return;
+    }
+
     setStep("extracting");
 
     try {
-      const tender = await uploadAndAnalyzeRfpPdf(selectedFile, companyProfile);
+      const analyzedTender = await uploadAndAnalyzeRfpPdf(
+        selectedFile,
+        companyProfile
+      );
+      const tenderWithUrl = safeSourceUrl
+        ? { ...analyzedTender, sourceUrl: safeSourceUrl }
+        : analyzedTender;
+
       setStep("evaluating");
-      addAnalyzedTender(tender);
+      addAnalyzedTender(tenderWithUrl);
       setStep("done");
-      setSelectedTenderId(tender.id);
+      setSelectedTenderId(tenderWithUrl.id);
       onOpenChange(false);
       resetModal();
+
+      // Lightweight non-blocking auto-link & update check
+      void (async () => {
+        try {
+          const checkRes = await checkTenderUpdatesOnServer({
+            tenderNumber: tenderWithUrl.tenderNumber,
+            sourceUrl: safeSourceUrl,
+            currentDeadline: tenderWithUrl.deadlineDate,
+            knownDocumentUrls: tenderWithUrl.officialDocuments
+              .map((d) => d.downloadUrl || d.sourcePortalUrl)
+              .filter(Boolean),
+          });
+
+          const { updatedTender, addedCorrigendaCount, deadlineUpdated } =
+            mergeUpdateCheckIntoTender(tenderWithUrl, checkRes, safeSourceUrl);
+
+          updateTenderRecord(tenderWithUrl.id, (prev) => ({
+            ...prev,
+            sourceUrl: updatedTender.sourceUrl,
+            linkedLiveTenderId: updatedTender.linkedLiveTenderId,
+            lastUpdateCheckAt: updatedTender.lastUpdateCheckAt,
+            lastUpdateStatus: updatedTender.lastUpdateStatus,
+            deadlineDate: updatedTender.deadlineDate,
+            updates: updatedTender.updates,
+            officialDocuments: updatedTender.officialDocuments,
+          }));
+
+          if (checkRes.matchedLiveTenderId) {
+            showToast(
+              addedCorrigendaCount > 0 || deadlineUpdated
+                ? "Auto-linked to live portal record with new updates"
+                : "Auto-linked to live portal record",
+              "success"
+            );
+          } else if (checkRes.status === "update_found") {
+            showToast("Updates detected on official notice URL", "success");
+          } else if (checkRes.status === "captcha_protected") {
+            showToast(
+              "Portal is CAPTCHA-protected — manual check recommended",
+              "info"
+            );
+          }
+        } catch {
+          // Non-fatal background check
+        }
+      })();
     } catch (err) {
       setStep("error");
       setErrorMsg(formatClientUploadError(err));
@@ -166,6 +246,26 @@ export function AnalyzeRfpModal({
                 </div>
               </div>
             )}
+          </div>
+
+          {/* Optional Official Tender Portal URL */}
+          <div className="mt-3.5 space-y-1.5">
+            <label
+              htmlFor="rfp-source-url"
+              className="flex items-center gap-1.5 text-xs font-medium text-[#334155]"
+            >
+              <Link2 className="h-3.5 w-3.5 text-[#0F766E]" />
+              Official Tender Portal URL (optional — for update tracking)
+            </label>
+            <Input
+              id="rfp-source-url"
+              type="url"
+              value={sourceUrlInput}
+              onChange={(e) => setSourceUrlInput(e.target.value)}
+              disabled={isBusy}
+              placeholder="https://eprocure.gov.in/... or https://www.becil.com/..."
+              className="h-8 text-xs border-[#E2E8F0] bg-white"
+            />
           </div>
 
           {/* Step Progress */}

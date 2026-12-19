@@ -125,6 +125,10 @@ interface TenderContextValue {
   analyzeLiveTender: (tenderId: string) => Promise<void>;
   evaluatedTenders: EvaluatedTender[];
   addAnalyzedTender: (tender: Tender) => void;
+  updateTenderRecord: (
+    tenderId: string,
+    updater: (prev: Tender) => Tender
+  ) => void;
   deleteCustomTender: (tenderId: string) => void;
   trackedIds: string[];
   toggleTrackTender: (tenderId: string) => void;
@@ -855,6 +859,24 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
     scheduleWorkspaceSync();
   };
 
+  const updateTenderRecord = (
+    tenderId: string,
+    updater: (prev: Tender) => Tender
+  ) => {
+    const latestCustom = customTendersStore.getSnapshot();
+    if (latestCustom.some((t) => t.id === tenderId)) {
+      customTendersStore.setValue(
+        latestCustom.map((t) => (t.id === tenderId ? updater(t) : t))
+      );
+      scheduleWorkspaceSync();
+      return;
+    }
+
+    setLiveTenders((prev) =>
+      prev.map((t) => (t.id === tenderId ? updater(t) : t))
+    );
+  };
+
   const deleteCustomTender = (tenderId: string) => {
     const latestCustom = customTendersStore.getSnapshot();
     const removed = latestCustom.find((t) => t.id === tenderId);
@@ -1038,6 +1060,7 @@ export function TenderProvider({ children }: { children: React.ReactNode }) {
         analyzeLiveTender,
         evaluatedTenders,
         addAnalyzedTender,
+        updateTenderRecord,
         deleteCustomTender,
         trackedIds,
         toggleTrackTender,

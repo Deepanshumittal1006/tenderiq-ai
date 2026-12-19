@@ -260,6 +260,13 @@ export interface CustomTemplateAnswer {
   answer: string;
 }
 
+export type TenderUpdateWatchStatus =
+  | "linked_live"
+  | "checked_no_change"
+  | "update_found"
+  | "captcha_protected"
+  | "unreachable";
+
 export interface Tender {
   id: string;
   tenderNumber: string;
@@ -285,7 +292,10 @@ export interface Tender {
   isUserAnalyzed?: boolean;
   isLiveSynced?: boolean;
   aiDeepAnalyzed?: boolean;
-  sourceUrl?: string;
+  sourceUrl?: string | null;
+  linkedLiveTenderId?: string | null;
+  lastUpdateCheckAt?: string | null;
+  lastUpdateStatus?: TenderUpdateWatchStatus | null;
   syncedAt?: string;
   dedupKey?: string;
   complianceChecklist: {

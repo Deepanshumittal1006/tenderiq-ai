@@ -49,6 +49,7 @@ import { sanitizeExternalHttpUrl } from "@/lib/security/safe-url";
 import { ClassificationBadge } from "@/components/ClassificationBadge";
 import { BidSynopsisTab } from "@/components/BidSynopsisTab";
 import { OemDrawerPanel } from "@/components/OemDrawerPanel";
+import { PortalUpdateWatchCard } from "@/components/PortalUpdateWatchCard";
 import { PreBidRepresentationPanel } from "@/components/PreBidRepresentationPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -1414,6 +1415,8 @@ export function TenderDetailDrawer() {
 
             {/* TAB 4: UPDATES */}
             <TabsContent value="updates" className="space-y-3">
+              <PortalUpdateWatchCard key={tender.id} tender={tender} />
+
               <div className="text-xs font-semibold uppercase tracking-wide text-[#64748B]">
                 Tender Updates &amp; Date Extensions (Corrigendum)
               </div>
