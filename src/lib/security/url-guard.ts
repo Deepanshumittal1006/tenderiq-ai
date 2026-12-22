@@ -10,6 +10,8 @@ const ALLOWED_HOST_SUFFIXES = [
   ".stpi.in",
   "gem.gov.in",
   ".gem.gov.in",
+  "cdac.in",
+  ".cdac.in",
 ];
 
 export const MAX_SERVER_PDF_BYTES = 25 * 1024 * 1024; // 25 MB

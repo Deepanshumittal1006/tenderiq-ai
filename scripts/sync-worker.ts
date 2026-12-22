@@ -22,6 +22,10 @@ const WORKER_TARGET_IDS: PortalConnectorId[] = [
   "negd",
   "stpi",
   "nicsi",
+  "meity",
+  "nielit",
+  "dic",
+  "cdac",
   "cppp",
   "gem",
 ];
@@ -141,7 +145,7 @@ async function main() {
     return;
   }
 
-  console.log("Watch mode enabled: next sync in 2 hours.");
+  console.log("Watch mode enabled: next sync in 1 hour.");
   const timer = setInterval(() => {
     void runSyncCycle();
   }, WATCH_INTERVAL_MS);

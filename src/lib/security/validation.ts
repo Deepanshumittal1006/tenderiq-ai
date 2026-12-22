@@ -101,11 +101,35 @@ export const AnalyzeLiveTenderBodySchema = z.object({
   profile: CompanyProfileSchema,
 });
 
+const CONNECTOR_ID_ENUM = z.enum([
+  "becil",
+  "negd",
+  "stpi",
+  "nicsi",
+  "meity",
+  "nielit",
+  "dic",
+  "cdac",
+  "gem",
+  "cppp",
+]);
+
+const PORTAL_NAME_ENUM = z.enum([
+  "GeM",
+  "CPPP",
+  "State eProcure",
+  "NICSI",
+  "STPI",
+  "BECIL",
+  "NeGD",
+  "MeitY",
+  "NIELIT",
+  "DIC",
+  "C-DAC",
+]);
+
 export const SyncPortalsBodySchema = z.object({
-  portals: z
-    .array(z.enum(["becil", "negd", "stpi", "nicsi", "gem", "cppp"]))
-    .max(10)
-    .optional(),
+  portals: z.array(CONNECTOR_ID_ENUM).max(20).optional(),
 });
 
 export const CustomTemplateFieldsSchema = z
@@ -119,17 +143,7 @@ export const IngestFeedBodySchema = z.object({
     .array(
       z
         .object({
-          portal: z
-            .enum([
-              "GeM",
-              "CPPP",
-              "State eProcure",
-              "NICSI",
-              "STPI",
-              "BECIL",
-              "NeGD",
-            ])
-            .optional(),
+          portal: PORTAL_NAME_ENUM.optional(),
           referenceNumber: z.string().max(200).nullable().optional(),
           title: z.string().trim().min(3).max(600),
           department: z.string().max(400).optional(),
@@ -168,16 +182,8 @@ export const IngestFeedBodySchema = z.object({
   portalLogs: z
     .array(
       z.object({
-        connectorId: z.enum(["becil", "negd", "stpi", "nicsi", "gem", "cppp"]),
-        portal: z.enum([
-          "GeM",
-          "CPPP",
-          "State eProcure",
-          "NICSI",
-          "STPI",
-          "BECIL",
-          "NeGD",
-        ]),
+        connectorId: CONNECTOR_ID_ENUM,
+        portal: PORTAL_NAME_ENUM,
         name: z.string().max(150),
         sourceUrl: z.string().max(500),
         status: z.enum(["synced", "captcha_protected", "error", "idle"]),

@@ -17,6 +17,10 @@ export const ALLOWED_PORTALS: PortalName[] = [
   "STPI",
   "BECIL",
   "NeGD",
+  "MeitY",
+  "NIELIT",
+  "DIC",
+  "C-DAC",
 ];
 
 export const ALLOWED_DOMAINS: TenderDomain[] = [

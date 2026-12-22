@@ -180,6 +180,10 @@ export function AllTendersView() {
               <option value="STPI">STPI</option>
               <option value="BECIL">BECIL</option>
               <option value="NeGD">NeGD</option>
+              <option value="MeitY">MeitY</option>
+              <option value="NIELIT">NIELIT</option>
+              <option value="DIC">DIC</option>
+              <option value="C-DAC">C-DAC</option>
             </Select>
           </div>
 

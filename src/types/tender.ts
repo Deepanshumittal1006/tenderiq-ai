@@ -5,13 +5,21 @@ export type PortalName =
   | "NICSI"
   | "STPI"
   | "BECIL"
-  | "NeGD";
+  | "NeGD"
+  | "MeitY"
+  | "NIELIT"
+  | "DIC"
+  | "C-DAC";
 
 export type PortalConnectorId =
   | "becil"
   | "negd"
   | "stpi"
   | "nicsi"
+  | "meity"
+  | "nielit"
+  | "dic"
+  | "cdac"
   | "gem"
   | "cppp";
 

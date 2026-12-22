@@ -13,6 +13,10 @@ const PORTAL_SOURCE_URLS: Record<PortalName, string> = {
   STPI: "https://www.stpi.in/en/tenders",
   BECIL: "https://www.becil.com/tenders",
   NeGD: "https://negd.gov.in/tender-notice/",
+  MeitY: "https://www.meity.gov.in/tenders",
+  NIELIT: "https://www.nielit.gov.in/tenders",
+  DIC: "https://dic.gov.in/tenders/",
+  "C-DAC": "https://www.cdac.in/index.aspx?id=tenders",
 };
 
 function buildStandardOfficialDocs(

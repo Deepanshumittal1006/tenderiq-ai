@@ -31,13 +31,20 @@ export function parseNegdHtml(html: string): NormalizedLiveTender[] {
   const tenders: NormalizedLiveTender[] = [];
   const seen = new Set<string>();
 
-  // NeGD uses WordPress tables, file blocks, or post blocks inside .entry-content
+  // NeGD uses WordPress/Elementor tables, file blocks, accordions, or direct PDF links
   const containers = $(
-    ".entry-content table tbody tr, .entry-content table tr, .wp-block-table tr, main table tbody tr, main table tr, .wp-block-file, .tender-list li, article, .tender-row"
+    ".entry-content table tbody tr, .entry-content table tr, .wp-block-table tr, main table tbody tr, main table tr, .wp-block-file, .views-row, .accordion-item, .tender-list li, article, .tender-row, .elementor-widget-container a[href$='.pdf'], ul li a[href*='tender']"
   ).toArray();
 
   for (const el of containers) {
-    const text = $(el).text().replace(/\s+/g, " ").trim();
+    const isAnchor = el.tagName?.toLowerCase() === "a";
+    const text = (
+      isAnchor
+        ? `${$(el).text()} ${$(el).closest("li, tr, div").text()}`
+        : $(el).text()
+    )
+      .replace(/\s+/g, " ")
+      .trim();
     if (
       !text ||
       text.length < 15 ||
@@ -50,7 +57,8 @@ export function parseNegdHtml(html: string): NormalizedLiveTender[] {
     const docs: OfficialDocument[] = [];
     let bestTitle = "";
 
-    for (const a of $(el).find("a").toArray()) {
+    const anchors = isAnchor ? [el] : $(el).find("a").toArray();
+    for (const a of anchors) {
       const href = $(a).attr("href");
       const url = resolveUrl(NEGD_URL, href);
       const linkText = $(a).text().replace(/\s+/g, " ").trim();
@@ -76,12 +84,15 @@ export function parseNegdHtml(html: string): NormalizedLiveTender[] {
         });
       }
 
-      if (linkText.length > bestTitle.length && !/^download|view|pdf/i.test(linkText)) {
+      if (
+        linkText.length > bestTitle.length &&
+        !/^(download|view|pdf|click\s*here|read\s*more)$/i.test(linkText)
+      ) {
         bestTitle = linkText;
       }
     }
 
-    if (!bestTitle) {
+    if (!bestTitle && !isAnchor) {
       const cells = $(el).find("td");
       if (cells.length > 0) {
         for (const td of cells.toArray()) {
@@ -169,7 +180,7 @@ export const negdConnector: PortalConnector = {
       message:
         tenders.length > 0
           ? `Fetched ${tenders.length} live Digital India tender notice(s) from NeGD.`
-          : "Connected to NeGD; no matching tender rows found.",
+          : "Connected to NeGD; 0 structured tender rows matched (empty page or markup change).",
       syncedAt,
     };
   },

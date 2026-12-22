@@ -32,11 +32,18 @@ export function parseNicsiHtml(html: string): NormalizedLiveTender[] {
   const seen = new Set<string>();
 
   const rows = $(
-    "table tbody tr, table tr, .tender-list li, .entry-content tr"
+    "table tbody tr, table tr, .views-row, .accordion-item, .tender-list li, .entry-content tr, .elementor-widget-container a[href$='.pdf'], ul li a[href*='tender']"
   ).toArray();
 
   for (const row of rows) {
-    const text = $(row).text().replace(/\s+/g, " ").trim();
+    const isAnchor = row.tagName?.toLowerCase() === "a";
+    const text = (
+      isAnchor
+        ? `${$(row).text()} ${$(row).closest("li, tr, div").text()}`
+        : $(row).text()
+    )
+      .replace(/\s+/g, " ")
+      .trim();
     if (
       !text ||
       text.length < 15 ||
@@ -49,7 +56,8 @@ export function parseNicsiHtml(html: string): NormalizedLiveTender[] {
     const docs: OfficialDocument[] = [];
     let bestTitle = "";
 
-    for (const a of $(row).find("a").toArray()) {
+    const anchors = isAnchor ? [row] : $(row).find("a").toArray();
+    for (const a of anchors) {
       const href = $(a).attr("href");
       const url = resolveUrl(NICSI_URL, href);
       const linkText = $(a).text().replace(/\s+/g, " ").trim();
@@ -77,13 +85,13 @@ export function parseNicsiHtml(html: string): NormalizedLiveTender[] {
 
       if (
         linkText.length > bestTitle.length &&
-        !/^download|view|pdf|click/i.test(linkText)
+        !/^(download|view|pdf|click\s*here|read\s*more)$/i.test(linkText)
       ) {
         bestTitle = linkText;
       }
     }
 
-    if (!bestTitle) {
+    if (!bestTitle && !isAnchor) {
       for (const td of $(row).find("td").toArray()) {
         const cText = $(td).text().replace(/\s+/g, " ").trim();
         if (cText.length > bestTitle.length && cText.length > 15) {
@@ -166,7 +174,7 @@ export const nicsiConnector: PortalConnector = {
       message:
         tenders.length > 0
           ? `Fetched ${tenders.length} live tender(s) from NICSI.`
-          : "Connected to NICSI; no structured tender rows matched static HTML (use Playwright worker).",
+          : "Connected to NICSI; 0 structured tender rows matched (empty page or markup change).",
       syncedAt,
     };
   },

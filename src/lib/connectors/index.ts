@@ -1,7 +1,11 @@
 import { becilConnector } from "@/lib/connectors/becil";
+import { cdacConnector } from "@/lib/connectors/cdac";
+import { dicConnector } from "@/lib/connectors/dic";
 import { cpppConnector, gemConnector } from "@/lib/connectors/gem-cppp";
+import { meityConnector } from "@/lib/connectors/meity";
 import { negdConnector } from "@/lib/connectors/negd";
 import { nicsiConnector } from "@/lib/connectors/nicsi";
+import { nielitConnector } from "@/lib/connectors/nielit";
 import { stpiConnector } from "@/lib/connectors/stpi";
 import { PortalConnector } from "@/lib/connectors/types";
 import { PortalConnectorId, PortalSyncLog } from "@/types/tender";
@@ -11,6 +15,10 @@ export const PORTAL_CONNECTORS: Record<PortalConnectorId, PortalConnector> = {
   negd: negdConnector,
   stpi: stpiConnector,
   nicsi: nicsiConnector,
+  meity: meityConnector,
+  nielit: nielitConnector,
+  dic: dicConnector,
+  cdac: cdacConnector,
   gem: gemConnector,
   cppp: cpppConnector,
 };
@@ -20,6 +28,10 @@ export const ALL_CONNECTORS: PortalConnector[] = [
   negdConnector,
   stpiConnector,
   nicsiConnector,
+  meityConnector,
+  nielitConnector,
+  dicConnector,
+  cdacConnector,
   gemConnector,
   cpppConnector,
 ];

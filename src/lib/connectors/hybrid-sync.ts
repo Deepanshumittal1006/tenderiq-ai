@@ -1,15 +1,19 @@
 import * as cheerio from "cheerio";
 import type { Browser, Page } from "playwright";
 import { becilConnector, parseBecilHtml } from "@/lib/connectors/becil";
+import { cdacConnector, parseCdacHtml } from "@/lib/connectors/cdac";
 import { parseIndianPortalDate } from "@/lib/connectors/date-parser";
+import { dicConnector, parseDicHtml } from "@/lib/connectors/dic";
 import { cpppConnector, gemConnector } from "@/lib/connectors/gem-cppp";
 import {
   detectCaptchaOrBotBlock,
   resolveUrl,
 } from "@/lib/connectors/http";
 import { ALL_CONNECTORS, PORTAL_CONNECTORS } from "@/lib/connectors";
+import { meityConnector, parseMeityHtml } from "@/lib/connectors/meity";
 import { negdConnector, parseNegdHtml } from "@/lib/connectors/negd";
 import { nicsiConnector, parseNicsiHtml } from "@/lib/connectors/nicsi";
+import { nielitConnector, parseNielitHtml } from "@/lib/connectors/nielit";
 import { parseStpiHtml, stpiConnector } from "@/lib/connectors/stpi";
 import {
   ConnectorResult,
@@ -186,9 +190,45 @@ const PLAYWRIGHT_TARGETS: Record<
     portal: "NICSI",
     name: "NICSI Active Tenders",
     url: "https://nicsi.nic.in/nicsi/active-tenders/",
-    waitSelector: "table tbody tr, .tender-list li, .entry-content tr",
+    waitSelector: "table tbody tr, .tender-list li, .entry-content tr, .elementor-widget-container a[href$='.pdf']",
     cheerioFallback: nicsiConnector,
     parse: parseNicsiHtml,
+  },
+  meity: {
+    id: "meity",
+    portal: "MeitY",
+    name: "MeitY Tenders",
+    url: "https://www.meity.gov.in/tenders",
+    waitSelector: "table tbody tr, .views-table tbody tr, main a[href$='.pdf']",
+    cheerioFallback: meityConnector,
+    parse: parseMeityHtml,
+  },
+  nielit: {
+    id: "nielit",
+    portal: "NIELIT",
+    name: "NIELIT Tenders",
+    url: "https://www.nielit.gov.in/tenders",
+    waitSelector: "table tbody tr, .views-table tbody tr, main a[href$='.pdf']",
+    cheerioFallback: nielitConnector,
+    parse: parseNielitHtml,
+  },
+  dic: {
+    id: "dic",
+    portal: "DIC",
+    name: "Digital India Corp (DIC)",
+    url: "https://dic.gov.in/tenders/",
+    waitSelector: ".entry-content table tr, .elementor-widget-container a[href$='.pdf'], article",
+    cheerioFallback: dicConnector,
+    parse: parseDicHtml,
+  },
+  cdac: {
+    id: "cdac",
+    portal: "C-DAC",
+    name: "C-DAC Tenders",
+    url: "https://www.cdac.in/index.aspx?id=tenders",
+    waitSelector: "table tbody tr, .tender-list li, main a[href$='.pdf']",
+    cheerioFallback: cdacConnector,
+    parse: parseCdacHtml,
   },
   gem: {
     id: "gem",
@@ -371,7 +411,7 @@ async function crawlWithPlaywright(
       message:
         tenders.length > 0
           ? `Playwright synced ${tenders.length} live tender(s) from ${target.portal}.`
-          : `Playwright reached ${target.portal}; 0 active tenders published.`,
+          : `Playwright reached ${target.portal}; 0 tender rows matched (empty page or markup change).`,
       syncedAt,
     };
   } catch (err) {
@@ -444,7 +484,7 @@ export async function runHybridPortalSync(
                   message:
                     id === "gem" || id === "cppp"
                       ? "CAPTCHA / Bot-Protected (Synced via 24x7 GitHub Actions Playwright Worker)"
-                      : "Portal timed out (>6s) on Vercel serverless; handled by background worker.",
+                      : "Portal timed out (>7.5s) on Vercel serverless; handled by background worker.",
                   syncedAt: new Date().toISOString(),
                 }),
               VERCEL_FAST_TIMEOUT_MS
