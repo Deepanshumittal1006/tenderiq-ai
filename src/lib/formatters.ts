@@ -32,12 +32,17 @@ export function formatDateIST(
   fallback = "Not Mentioned"
 ): string {
   if (!isoDate) return fallback;
-  const d = new Date(`${isoDate}T00:00:00+05:30`);
+  const trimmed = isoDate.trim();
+  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+    ? `${trimmed}T00:00:00+05:30`
+    : trimmed;
+  const d = new Date(normalized);
   if (Number.isNaN(d.getTime())) return fallback;
   return d.toLocaleDateString("en-IN", {
     day: "2-digit",
     month: "short",
     year: "numeric",
+    timeZone: "Asia/Kolkata",
   });
 }
 

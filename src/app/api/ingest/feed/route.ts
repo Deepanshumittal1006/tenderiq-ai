@@ -156,7 +156,10 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error("[/api/ingest/feed] Error:", err);
     if (err instanceof SupabaseStoreError) {
-      return NextResponse.json({ error: err.message }, { status: 500 });
+      return NextResponse.json(
+        { error: "Failed to persist tender feed." },
+        { status: 500 }
+      );
     }
     return NextResponse.json(
       { error: "Failed to ingest tender feed." },

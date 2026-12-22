@@ -128,7 +128,10 @@ export async function POST(req: NextRequest) {
     }
     console.error("[/api/sync-portals] Error:", err);
     if (err instanceof SupabaseStoreError) {
-      return NextResponse.json({ error: err.message }, { status: 500 });
+      return NextResponse.json(
+        { error: "Failed to persist synchronized portal data." },
+        { status: 500 }
+      );
     }
     return NextResponse.json(
       { error: "Failed to synchronize portals." },

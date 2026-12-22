@@ -9,6 +9,7 @@ import {
 } from "@/lib/alerts/email-digest";
 import { authorizeIngestRequest } from "@/lib/security/auth";
 import { enforceApiRateLimit } from "@/lib/security/rate-limit";
+import { sanitizeExternalHttpUrl } from "@/lib/security/safe-url";
 import { jsonTenderStore } from "@/lib/storage/tender-store";
 import {
   createSupabaseAdminClient,
@@ -35,10 +36,20 @@ const SendDigestBodySchema = z
 
 function getAppUrl(req: NextRequest): string {
   const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  if (configured) return configured;
-  const host = req.headers.get("host");
-  const proto = req.headers.get("x-forwarded-proto") || "https";
-  return host ? `${proto}://${host}` : "https://tenderiq-ai.vercel.app";
+  const safeConfigured = sanitizeExternalHttpUrl(configured);
+  if (safeConfigured) return safeConfigured;
+
+  const host = req.headers.get("host")?.trim();
+  if (host && /^[a-zA-Z0-9.-]+(:\d{1,5})?$/.test(host)) {
+    const rawProto = req.headers.get("x-forwarded-proto")?.trim();
+    const proto =
+      rawProto === "http" && host.startsWith("localhost") ? "http" : "https";
+    const candidate = `${proto}://${host}`;
+    const safeCandidate = sanitizeExternalHttpUrl(candidate);
+    if (safeCandidate) return safeCandidate;
+  }
+
+  return "https://tenderiq-ai.vercel.app";
 }
 
 export async function POST(req: NextRequest) {

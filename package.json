@@ -11,7 +11,9 @@
     "sync:watch": "tsx --tsconfig tsconfig.json scripts/sync-worker.ts --watch"
   },
   "overrides": {
-    "unzipper": "^0.12.5"
+    "unzipper": "^0.12.5",
+    "parse5": "^8.1.1",
+    "css-what": "^8.1.0"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",

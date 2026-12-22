@@ -136,6 +136,38 @@ CREATE POLICY "Users can delete own workspace"
   TO authenticated
   USING (auth.uid() = user_id);
 
+-- Column-level privilege hardening: prevent authenticated/anon clients from
+-- directly self-upgrading license_tier via the Supabase REST API.
+REVOKE UPDATE (license_tier) ON public.user_workspaces FROM authenticated, anon;
+
+CREATE OR REPLACE FUNCTION public.prevent_workspace_tier_tampering()
+RETURNS TRIGGER AS $$
+BEGIN
+  -- Allow privileged server-side roles (service_role / database owner) to manage tiers
+  IF current_user IN ('postgres', 'service_role') OR auth.role() = 'service_role' THEN
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'UPDATE' AND NEW.license_tier IS DISTINCT FROM OLD.license_tier THEN
+    RAISE EXCEPTION 'Forbidden: only administrators may modify license_tier.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF TG_OP = 'INSERT' AND NEW.license_tier IS DISTINCT FROM 'startup' AND NEW.license_tier IS DISTINCT FROM 'enterprise' THEN
+    RAISE EXCEPTION 'Forbidden: invalid initial license_tier.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+DROP TRIGGER IF EXISTS trg_prevent_workspace_tier_tampering ON public.user_workspaces;
+CREATE TRIGGER trg_prevent_workspace_tier_tampering
+  BEFORE INSERT OR UPDATE ON public.user_workspaces
+  FOR EACH ROW
+  EXECUTE FUNCTION public.prevent_workspace_tier_tampering();
+
 -- Shared updated_at trigger
 CREATE OR REPLACE FUNCTION public.set_updated_at()
 RETURNS TRIGGER AS $$

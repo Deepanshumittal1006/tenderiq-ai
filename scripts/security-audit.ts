@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import nextConfig from "../next.config";
 import { parseIndianPortalDate } from "../src/lib/connectors/date-parser";
 import { resolveUrl } from "../src/lib/connectors/http";
 import { buildWordCompatibleHtml } from "../src/lib/doc-generator";
 import { authorizeIngestRequest, timingSafeTokenEqual } from "../src/lib/security/auth";
+import { isAdminEmail } from "../src/lib/supabase/admin-auth";
 import {
   escapeSafeCsvCell,
   neutralizeFormulaInjection,
@@ -79,7 +82,7 @@ async function run() {
     assert.equal(isAllowedGovtHost(parsed.hostname), true);
   }
   passed++;
-  console.log("PASS [1/8]: SSRF URL allowlist & private/loopback IP blocking");
+  console.log("PASS [1/12]: SSRF URL allowlist & private/loopback IP blocking");
 
   // 2. PDF Magic Bytes & Filename Sanitization
   const spoofedPdf = validateUploadedPdfBuffer({
@@ -115,7 +118,7 @@ async function run() {
     "my_rfp_.pdf"
   );
   passed++;
-  console.log("PASS [2/8]: PDF %PDF- magic-byte check, size cap & filename sanitization");
+  console.log("PASS [2/12]: PDF %PDF- magic-byte check, size cap & filename sanitization");
 
   // 3. CSV & Excel Formula Injection Prevention
   assert.equal(
@@ -132,7 +135,7 @@ async function run() {
     `"'=HYPERLINK(""http://evil.test"",""click"")"`
   );
   passed++;
-  console.log("PASS [3/8]: CSV/Excel formula injection neutralization");
+  console.log("PASS [3/12]: CSV/Excel formula injection neutralization");
 
   // 4. Sliding-Window Rate Limiter
   const key = `audit-rate-${Date.now()}`;
@@ -149,7 +152,7 @@ async function run() {
     true
   );
   passed++;
-  console.log("PASS [4/8]: Sliding-window rate limiter triggers 429 & Retry-After");
+  console.log("PASS [4/12]: Sliding-window rate limiter triggers 429 & Retry-After");
 
   // 5. Timing-Safe Auth & Fail-Closed Production Check
   assert.equal(timingSafeTokenEqual("secret-token-123", "secret-token-123"), true);
@@ -180,7 +183,7 @@ async function run() {
     true
   );
   passed++;
-  console.log("PASS [5/8]: Timing-safe auth & production fail-closed check");
+  console.log("PASS [5/12]: Timing-safe auth & production fail-closed check");
 
   // 6. Next.js Security Headers Config
   assert.equal(nextConfig.poweredByHeader, false);
@@ -198,7 +201,7 @@ async function run() {
     assert.ok(keys.has(required), `Missing security header: ${required}`);
   }
   passed++;
-  console.log("PASS [6/8]: Next.js security headers & poweredByHeader=false");
+  console.log("PASS [6/12]: Next.js security headers & poweredByHeader=false");
 
   // 7. OEM Public-HTTPS SSRF Guard & Datasheet Validation
   assert.equal(isAllowedPublicHostname("localhost"), false);
@@ -265,7 +268,7 @@ async function run() {
   }
 
   passed++;
-  console.log("PASS [7/8]: OEM public-HTTPS SSRF guard & 15 MB datasheet validation");
+  console.log("PASS [7/12]: OEM public-HTTPS SSRF guard & 15 MB datasheet validation");
 
   // 8. Pre-VAPT Hardening Checks (Port/IPv6 SSRF, URL XSS, Word HTML Escaping, Date Validity)
   for (const portBlocked of [
@@ -323,10 +326,161 @@ async function run() {
 
   passed++;
   console.log(
-    "PASS [8/8]: Port/IPv6 SSRF, protocol XSS, Word HTML escaping & calendar date checks"
+    "PASS [8/12]: Port/IPv6 SSRF, protocol XSS, Word HTML escaping & calendar date checks"
   );
 
-  console.log(`\nALL ${passed}/8 SECURITY AUDIT CHECKS PASSED.`);
+  // 9. Admin Fail-Closed & Privilege Boundary Checks
+  const prevAdmins = process.env.ADMIN_EMAILS;
+  try {
+    process.env.ADMIN_EMAILS = "";
+    assert.equal(isAdminEmail("admin@example.com"), false, "ADMIN_EMAILS empty must fail closed");
+    delete process.env.ADMIN_EMAILS;
+    assert.equal(isAdminEmail("admin@example.com"), false, "ADMIN_EMAILS unset must fail closed");
+    process.env.ADMIN_EMAILS = "Admin@TenderIQ.in, ops@tenderiq.in";
+    assert.equal(isAdminEmail("admin@tenderiq.in"), true, "Case-insensitive admin match");
+    assert.equal(isAdminEmail("user@tenderiq.in"), false, "Non-admin must be denied");
+  } finally {
+    if (prevAdmins === undefined) delete process.env.ADMIN_EMAILS;
+    else process.env.ADMIN_EMAILS = prevAdmins;
+  }
+  const adminRouteSrc = fs.readFileSync(
+    path.join(process.cwd(), "src/app/api/admin/workspaces/route.ts"),
+    "utf-8"
+  );
+  assert.ok(adminRouteSrc.includes("requireAdminUser()"), "Admin API must call requireAdminUser()");
+  assert.ok(adminRouteSrc.includes("z.string().uuid()"), "Admin API must validate userId as UUID");
+  assert.ok(adminRouteSrc.includes("enforceApiRateLimit"), "Admin API must enforce rate limiting");
+  passed++;
+  console.log("PASS [9/12]: Admin fail-closed auth, UUID validation & rate limiting");
+
+  // 10. Workspace Mass-Assignment & Privilege Escalation Guard
+  const workspaceRouteSrc = fs.readFileSync(
+    path.join(process.cwd(), "src/app/api/workspace/route.ts"),
+    "utf-8"
+  );
+  assert.ok(
+    workspaceRouteSrc.includes("FORBIDDEN_WORKSPACE_KEYS"),
+    "Workspace route must reject forbidden privilege keys"
+  );
+  assert.ok(workspaceRouteSrc.includes(".strict()"), "Workspace schema must be strict");
+  assert.ok(
+    workspaceRouteSrc.includes("supabase.auth.getUser()"),
+    "Workspace route must derive user_id from verified auth session"
+  );
+  assert.ok(
+    workspaceRouteSrc.includes("enforceApiRateLimit"),
+    "Workspace route must enforce rate limiting"
+  );
+  passed++;
+  console.log("PASS [10/12]: Workspace mass-assignment rejection & session-bound user_id");
+
+  // 11. Supabase SQL RLS & Column-Level Tier Protection
+  const schemaSql = fs.readFileSync(
+    path.join(process.cwd(), "supabase/schema.sql"),
+    "utf-8"
+  );
+  for (const table of ["live_tenders", "sync_logs", "user_workspaces", "sent_alerts"]) {
+    assert.ok(
+      schemaSql.includes(`ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY;`),
+      `RLS must be enabled on public.${table}`
+    );
+  }
+  assert.ok(
+    schemaSql.includes("REVOKE UPDATE (license_tier) ON public.user_workspaces FROM authenticated, anon;"),
+    "authenticated/anon must not have direct UPDATE privilege on license_tier"
+  );
+  assert.ok(
+    schemaSql.includes("prevent_workspace_tier_tampering"),
+    "Trigger must prevent direct license_tier tampering"
+  );
+  passed++;
+  console.log("PASS [11/12]: Supabase RLS on all 4 tables & license_tier tamper protection");
+
+  // 12. API Rate-Limit Coverage, Safe Error Redaction & Client Secret Scan
+  const requiredRateLimitedRoutes = [
+    "src/app/api/check-tender-updates/route.ts",
+    "src/app/api/pre-bid-queries/route.ts",
+    "src/app/api/alerts/send-digest/route.ts",
+    "src/app/api/live-tenders/route.ts",
+    "src/app/api/ingest/feed/route.ts",
+    "src/app/api/sync-portals/route.ts",
+    "src/app/api/analyze-rfp/route.ts",
+    "src/app/api/analyze-live-tender/route.ts",
+    "src/app/api/fill-custom-template/route.ts",
+    "src/app/api/oem/import-website/route.ts",
+    "src/app/api/oem/import-datasheet/route.ts",
+  ];
+  for (const rel of requiredRateLimitedRoutes) {
+    const src = fs.readFileSync(path.join(process.cwd(), rel), "utf-8");
+    assert.ok(src.includes("enforceApiRateLimit"), `${rel} must enforce rate limiting`);
+  }
+
+  const checkUpdatesSrc = fs.readFileSync(
+    path.join(process.cwd(), "src/app/api/check-tender-updates/route.ts"),
+    "utf-8"
+  );
+  assert.ok(checkUpdatesSrc.includes("fetchPortalHtml"), "check-tender-updates must use SSRF-safe fetchPortalHtml");
+  assert.ok(checkUpdatesSrc.includes("captcha_protected"), "check-tender-updates must handle CAPTCHA cleanly");
+
+  const digestSrc = fs.readFileSync(
+    path.join(process.cwd(), "src/app/api/alerts/send-digest/route.ts"),
+    "utf-8"
+  );
+  assert.ok(digestSrc.includes("authorizeIngestRequest"), "send-digest cron must verify INGEST_API_KEY");
+  assert.ok(digestSrc.includes("sanitizeExternalHttpUrl"), "send-digest must sanitize app/portal URLs");
+
+  // Confirm no server secrets referenced via process.env in client components
+  const secretEnvNames = [
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "GEMINI_API_KEY",
+    "RESEND_API_KEY",
+    "INGEST_API_KEY",
+    "ADMIN_EMAILS",
+  ];
+  const scanDir = (dir: string) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) scanDir(full);
+      else if (/\.(ts|tsx)$/.test(entry.name)) {
+        const content = fs.readFileSync(full, "utf-8");
+        for (const name of secretEnvNames) {
+          assert.equal(
+            content.includes(`process.env.${name}`),
+            false,
+            `Client component ${full} must not reference process.env.${name}`
+          );
+        }
+      }
+    }
+  };
+  scanDir(path.join(process.cwd(), "src/components"));
+
+  // Check .next/static bundle if present
+  const nextStaticDir = path.join(process.cwd(), ".next/static");
+  if (fs.existsSync(nextStaticDir)) {
+    const scanBuilt = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) scanBuilt(full);
+        else if (entry.name.endsWith(".js")) {
+          const content = fs.readFileSync(full, "utf-8");
+          for (const name of secretEnvNames) {
+            assert.equal(
+              content.includes(`process.env.${name}`),
+              false,
+              `Client bundle ${full} must not reference process.env.${name}`
+            );
+          }
+        }
+      }
+    };
+    scanBuilt(nextStaticDir);
+  }
+
+  passed++;
+  console.log("PASS [12/12]: All API routes rate-limited, SSRF-safe & zero client bundle secrets");
+
+  console.log(`\nALL ${passed}/12 SECURITY AUDIT CHECKS PASSED.`);
 }
 
 run();

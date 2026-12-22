@@ -5,33 +5,56 @@ import { normalizeLicenseTier } from "@/lib/supabase/config";
 import { isAdminEmail } from "@/lib/supabase/admin-auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-const WorkspacePutSchema = z.object({
-  companyProfile: z.record(z.string(), z.unknown()).optional(),
-  oemProfile: z.record(z.string(), z.unknown()).optional(),
-  customTenders: z.array(z.record(z.string(), z.unknown())).max(100).optional(),
-  trackedIds: z.array(z.string().max(120)).max(500).optional(),
-  customTemplate: z.record(z.string(), z.unknown()).optional(),
-  mafRequests: z.array(z.record(z.string(), z.unknown())).max(200).optional(),
-  alertPreferences: z
-    .object({
-      emailAlertsEnabled: z.boolean(),
-      alertEmail: z.string().trim().max(254),
-      frequency: z.enum(["daily", "immediate"]),
-      includeCorrigenda: z.boolean(),
-      minMatchOnly: z.boolean(),
-      lastAlertSentAt: z.string().max(64).nullable(),
-    })
-    .optional(),
-});
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store, max-age=0",
+};
 
-export async function GET() {
+const FORBIDDEN_WORKSPACE_KEYS = new Set([
+  "license_tier",
+  "licenseTier",
+  "user_id",
+  "userId",
+  "isAdmin",
+  "is_admin",
+  "role",
+]);
+
+const WorkspacePutSchema = z
+  .object({
+    companyProfile: z.record(z.string(), z.unknown()).optional(),
+    oemProfile: z.record(z.string(), z.unknown()).optional(),
+    customTenders: z.array(z.record(z.string(), z.unknown())).max(100).optional(),
+    trackedIds: z.array(z.string().max(120)).max(500).optional(),
+    customTemplate: z.record(z.string(), z.unknown()).optional(),
+    mafRequests: z.array(z.record(z.string(), z.unknown())).max(200).optional(),
+    alertPreferences: z
+      .object({
+        emailAlertsEnabled: z.boolean(),
+        alertEmail: z.string().trim().max(254),
+        frequency: z.enum(["daily", "immediate"]),
+        includeCorrigenda: z.boolean(),
+        minMatchOnly: z.boolean(),
+        lastAlertSentAt: z.string().max(64).nullable(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+
+export async function GET(req: NextRequest) {
+  const limited = enforceApiRateLimit(req, "workspace-get", 60, 60_000);
+  if (limited) return limited;
+
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
-    return NextResponse.json({
-      configured: false,
-      user: null,
-      workspace: null,
-    });
+    return NextResponse.json(
+      {
+        configured: false,
+        user: null,
+        workspace: null,
+      },
+      { headers: NO_STORE_HEADERS }
+    );
   }
 
   try {
@@ -147,11 +170,23 @@ export async function PUT(req: NextRequest) {
       );
     }
 
+    if (rawBody && typeof rawBody === "object" && !Array.isArray(rawBody)) {
+      const attemptedForbidden = Object.keys(
+        rawBody as Record<string, unknown>
+      ).filter((k) => FORBIDDEN_WORKSPACE_KEYS.has(k));
+      if (attemptedForbidden.length > 0) {
+        return NextResponse.json(
+          { error: "Restricted workspace fields cannot be modified by clients." },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
+      }
+    }
+
     const parsed = WorkspacePutSchema.safeParse(rawBody);
     if (!parsed.success) {
       return NextResponse.json(
         { error: "Invalid workspace payload." },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_HEADERS }
       );
     }
 
@@ -181,7 +216,7 @@ export async function PUT(req: NextRequest) {
       );
     }
 
-    return NextResponse.json({ saved: true });
+    return NextResponse.json({ saved: true }, { headers: NO_STORE_HEADERS });
   } catch (err) {
     console.error("[/api/workspace PUT] Error:", err);
     return NextResponse.json(

@@ -6,6 +6,8 @@ on:
     - cron: "30 3 * * *"
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   send-digest:
     runs-on: ubuntu-latest

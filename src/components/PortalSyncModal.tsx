@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { useTenderContext } from "@/context/TenderContext";
+import { sanitizeExternalHttpUrl } from "@/lib/security/safe-url";
 import { PortalSyncStatus } from "@/types/tender";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -177,15 +178,17 @@ export function PortalSyncModal({
                     <span className="text-xs font-semibold text-[#0F172A]">
                       {log.name}
                     </span>
-                    <a
-                      href={log.sourceUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] text-[#0F766E] hover:underline"
-                    >
-                      Portal
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
+                    {sanitizeExternalHttpUrl(log.sourceUrl) && (
+                      <a
+                        href={sanitizeExternalHttpUrl(log.sourceUrl)!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] text-[#0F766E] hover:underline"
+                      >
+                        Portal
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2">
