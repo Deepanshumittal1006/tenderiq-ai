@@ -239,6 +239,7 @@ export function TenderCard({ item }: { item: EvaluatedTender }) {
             </span>
           ) : (
             <span
+              suppressHydrationWarning
               className={cn(
                 "inline-flex items-center gap-1",
                 isClosingSoon ? "font-medium text-[#92400E]" : "text-[#64748B]"

@@ -1,3 +1,4 @@
+import { getTodayISTIso } from "@/lib/formatters";
 import { VaultDocumentItem, VaultDocumentStatus } from "@/types/tender";
 
 export const DEFAULT_VAULT_DOCUMENTS: VaultDocumentItem[] = [
@@ -140,7 +141,7 @@ export const VAULT_STATUS_META: Record<
 
 export function getVaultDaysToExpiry(
   expiryDate: string,
-  todayIso = new Date().toISOString().slice(0, 10)
+  todayIso = getTodayISTIso()
 ): number | null {
   const trimmed = expiryDate.trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return null;
@@ -152,7 +153,7 @@ export function getVaultDaysToExpiry(
 
 export function computeVaultDocStatus(
   doc: VaultDocumentItem,
-  todayIso = new Date().toISOString().slice(0, 10)
+  todayIso = getTodayISTIso()
 ): VaultDocumentStatus {
   const isMarked =
     doc.hasFile ||

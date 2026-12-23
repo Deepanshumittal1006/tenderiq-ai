@@ -1,6 +1,10 @@
 import { EvaluatedTender } from "@/context/TenderContext";
 import { CompanyProfile } from "@/types/tender";
-import { formatDateIST, formatINRFromLakhs } from "@/lib/formatters";
+import {
+  formatDateIST,
+  formatINRFromLakhs,
+  getTodayISTIso,
+} from "@/lib/formatters";
 import { getAverageTurnoverLakhs } from "@/lib/eligibility-engine";
 import { escapeSafeCsvCell } from "@/lib/security/csv-sanitize";
 
@@ -131,7 +135,7 @@ export function openPrintableEligibilityReport(
     DPIIT: ${profile.dpiitRegistered ? escapeHtml(profile.dpiitNumber) : "No"} |
     Udyam: ${profile.udyamRegistered ? escapeHtml(`${profile.msmeCategory} (${profile.udyamNumber})`) : "No"} |
     3-Yr Avg Turnover: ${formatINRFromLakhs(avgTurnover)} |
-    Generated: ${formatDateIST("2026-12-14")}
+    Generated: ${formatDateIST(getTodayISTIso())}
   </div>
   <div class="kpis">
     <div class="kpi"><div class="kpi-label">Filtered Tenders</div><div class="kpi-val">${items.length}</div></div>

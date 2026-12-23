@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { getDaysRemaining } from "../src/lib/formatters";
 import { DEFAULT_STARTUP_PROFILE } from "../src/data/presets";
 import { MOCK_TENDERS } from "../src/data/mock-tenders";
 import { evaluateTenderEligibility } from "../src/lib/eligibility-engine";
@@ -251,3 +252,11 @@ runCase("10. No relaxation available for zero-exp bidder -> S7", () => {
 });
 
 console.log(`\nALL ${passed}/10 ACCEPTANCE CASES PASSED.`);
+
+// Live IST calendar-day difference check (no DST/timezone ±1 day drift)
+assert.equal(
+  getDaysRemaining("2027-01-01", "2026-12-23"),
+  9,
+  "getDaysRemaining('2027-01-01', '2026-12-23') must equal 9 days"
+);
+console.log("PASS: Live IST date math check (2027-01-01 minus 2026-12-23 === 9 days)");

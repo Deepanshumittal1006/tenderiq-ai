@@ -1,6 +1,6 @@
 import { MafRequest, OemProfile } from "@/types/oem";
 import { Tender } from "@/types/tender";
-import { formatDateIST } from "@/lib/formatters";
+import { formatDateIST, getTodayISTIso } from "@/lib/formatters";
 
 export function generateMafLetterText(params: {
   oem: OemProfile;
@@ -35,7 +35,7 @@ export function generateMafLetterText(params: {
 
   return `MANUFACTURER'S AUTHORIZATION FORM (MAF)
 ====================================================================
-Date: ${formatDateIST("2026-12-15")}
+Date: ${formatDateIST(getTodayISTIso())}
 Ref No: MAF/${oem.legalName.replace(/[^A-Z0-9]/gi, "").slice(0, 6).toUpperCase()}/${tenderNumber.replace(/[^a-zA-Z0-9/-]/g, "")}
 
 To,

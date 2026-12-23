@@ -1,5 +1,9 @@
 import { CompanyProfile, EligibilityResult, Tender } from "@/types/tender";
-import { formatDateIST, formatINRFromLakhs } from "@/lib/formatters";
+import {
+  formatDateIST,
+  formatINRFromLakhs,
+  getTodayISTIso,
+} from "@/lib/formatters";
 import { getAverageTurnoverLakhs } from "@/lib/eligibility-engine";
 import { escapeSafeCsvCell } from "@/lib/security/csv-sanitize";
 
@@ -155,7 +159,7 @@ export function generateExemptionUndertakingText(
 
   return `SELF-DECLARATION & UNDERTAKING FOR STARTUP / MSE RELAXATION & BID SECURITY
 ========================================================================
-Date: ${formatDateIST("2026-12-14")}
+Date: ${formatDateIST(getTodayISTIso())}
 
 To,
 The Tender Inviting Authority,
@@ -204,7 +208,7 @@ export function generateCoverLetterText(
 ): string {
   return `TECHNICAL BID COVER LETTER
 ============================================================
-Date: ${formatDateIST("2026-12-14")}
+Date: ${formatDateIST(getTodayISTIso())}
 
 To,
 The Procurement Officer,

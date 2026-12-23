@@ -1,3 +1,4 @@
+import { getTodayISTIso } from "@/lib/formatters";
 import { Tender } from "@/types/tender";
 
 export type DateFieldTarget = "publishedDate" | "deadlineDate";
@@ -25,20 +26,16 @@ export const INITIAL_DATE_FILTER: DateFilterState = {
 };
 
 export function getLocalTodayIso(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+  return getTodayISTIso();
 }
 
 function addDaysIso(baseIso: string, deltaDays: number): string {
-  const dt = new Date(`${baseIso}T00:00:00`);
-  dt.setDate(dt.getDate() + deltaDays);
-  const y = dt.getFullYear();
-  const m = String(dt.getMonth() + 1).padStart(2, "0");
-  const d = String(dt.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+  const [y, m, d] = baseIso.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+  const outY = dt.getUTCFullYear();
+  const outM = String(dt.getUTCMonth() + 1).padStart(2, "0");
+  const outD = String(dt.getUTCDate()).padStart(2, "0");
+  return `${outY}-${outM}-${outD}`;
 }
 
 export function resolvePresetBounds(

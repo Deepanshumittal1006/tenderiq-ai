@@ -1,6 +1,39 @@
 import { ClassificationCode } from "@/types/tender";
 
-const REFERENCE_TODAY = new Date("2026-12-14T14:15:00+05:30");
+const IST_DATE_FORMATTER = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Kolkata",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/**
+ * Returns today's real calendar date ("YYYY-MM-DD") in Asia/Kolkata (IST).
+ */
+export function getTodayISTIso(): string {
+  return IST_DATE_FORMATTER.format(new Date());
+}
+
+function parseIsoCalendarDayUtcMs(raw: string | null | undefined): number | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  const match = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const ms = Date.UTC(year, month - 1, day);
+  const check = new Date(ms);
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return ms;
+}
 
 /**
  * Format INR amounts stored in Lakhs into readable ₹ L / ₹ Cr format using en-IN grouping.
@@ -47,19 +80,20 @@ export function formatDateIST(
 }
 
 export function getDaysRemaining(
-  deadlineIso: string | null | undefined
+  deadlineIso: string | null | undefined,
+  referenceDateIso?: string
 ): number | null {
-  if (!deadlineIso) return null;
-  const target = new Date(`${deadlineIso}T17:00:00+05:30`);
-  if (Number.isNaN(target.getTime())) return null;
-  const diffMs = target.getTime() - REFERENCE_TODAY.getTime();
-  return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+  const targetMs = parseIsoCalendarDayUtcMs(deadlineIso);
+  const todayMs = parseIsoCalendarDayUtcMs(referenceDateIso ?? getTodayISTIso());
+  if (targetMs === null || todayMs === null) return null;
+  return Math.round((targetMs - todayMs) / (1000 * 60 * 60 * 24));
 }
 
 export function formatDeadlineCountdown(
-  deadlineIso: string | null | undefined
+  deadlineIso: string | null | undefined,
+  referenceDateIso?: string
 ): string {
-  const days = getDaysRemaining(deadlineIso);
+  const days = getDaysRemaining(deadlineIso, referenceDateIso);
   if (days === null) return "Not Mentioned";
   if (days < 0) return "Closed";
   if (days === 0) return "Closes today";
@@ -67,11 +101,14 @@ export function formatDeadlineCountdown(
   return `${days} days left`;
 }
 
-export function getCompanyAgeYears(incorporationIso: string): number {
-  const inc = new Date(`${incorporationIso}T00:00:00+05:30`);
-  if (Number.isNaN(inc.getTime())) return 0;
-  const diffYears =
-    (REFERENCE_TODAY.getTime() - inc.getTime()) / (1000 * 60 * 60 * 24 * 365.25);
+export function getCompanyAgeYears(
+  incorporationIso: string,
+  referenceDateIso?: string
+): number {
+  const incMs = parseIsoCalendarDayUtcMs(incorporationIso);
+  const todayMs = parseIsoCalendarDayUtcMs(referenceDateIso ?? getTodayISTIso());
+  if (incMs === null || todayMs === null) return 0;
+  const diffYears = (todayMs - incMs) / (1000 * 60 * 60 * 24 * 365.25);
   return Math.max(0, Number(diffYears.toFixed(1)));
 }
 

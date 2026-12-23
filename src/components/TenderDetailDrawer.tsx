@@ -312,7 +312,10 @@ export function TenderDetailDrawer() {
                 </Badge>
               </span>
             ) : (
-              <span className="font-medium text-[#0F172A] tabular-nums">
+              <span
+                suppressHydrationWarning
+                className="font-medium text-[#0F172A] tabular-nums"
+              >
                 Due {formatDateIST(tender.deadlineDate)} (
                 {formatDeadlineCountdown(tender.deadlineDate)})
               </span>
