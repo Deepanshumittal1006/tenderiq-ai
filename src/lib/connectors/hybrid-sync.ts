@@ -99,6 +99,21 @@ export function parseGemPlaywrightHtml(html: string): NormalizedLiveTender[] {
     if (seen.has(dedupKey)) return;
     seen.add(dedupKey);
 
+    // Explicitly map GeM "Start Date:" and "End Date:" labels first (DD-MM-YYYY)
+    const startLabelMatch = fullText.match(
+      /Start\s*Date\s*[:\-]?\s*(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}(?:\s+\d{1,2}:\d{2}(?:\s*[AP]M)?)?)/i
+    );
+    const endLabelMatch = fullText.match(
+      /End\s*Date\s*[:\-]?\s*(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}(?:\s+\d{1,2}:\d{2}(?:\s*[AP]M)?)?)/i
+    );
+
+    const labeledStart = startLabelMatch
+      ? parseIndianPortalDate(startLabelMatch[1])
+      : null;
+    const labeledEnd = endLabelMatch
+      ? parseIndianPortalDate(endLabelMatch[1])
+      : null;
+
     const dates: string[] = [];
     const dateMatches = fullText.match(
       /\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b/g
@@ -108,9 +123,10 @@ export function parseGemPlaywrightHtml(html: string): NormalizedLiveTender[] {
       if (iso) dates.push(iso);
     }
 
-    const publishedDate = dates[0] ?? null;
+    const publishedDate = labeledStart ?? dates[0] ?? null;
     const submissionDeadline =
-      dates.length >= 2 ? dates[dates.length - 1] : null;
+      labeledEnd ??
+      (dates.length >= 2 ? dates[dates.length - 1] : null);
 
     const docs: OfficialDocument[] = [];
     $el.find("a").each((__, anchor) => {

@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { parseIndianPortalDate } from "../src/lib/connectors/date-parser";
+import { parseGemPlaywrightHtml } from "../src/lib/connectors/hybrid-sync";
 import { getDaysRemaining } from "../src/lib/formatters";
 import { DEFAULT_STARTUP_PROFILE } from "../src/data/presets";
 import { MOCK_TENDERS } from "../src/data/mock-tenders";
@@ -260,3 +262,27 @@ assert.equal(
   "getDaysRemaining('2027-01-01', '2026-12-23') must equal 9 days"
 );
 console.log("PASS: Live IST date math check (2027-01-01 minus 2026-12-23 === 9 days)");
+
+// GeM DD-MM-YYYY date parsing regression checks (never swap MM-DD-YYYY)
+assert.equal(
+  parseIndianPortalDate("08-12-2026 11:52 AM"),
+  "2026-12-08",
+  "GeM Start Date 08-12-2026 11:52 AM must parse as 2026-12-08 (08 Dec 2026)"
+);
+assert.equal(
+  parseIndianPortalDate("29-12-2026 3:00 PM"),
+  "2026-12-29",
+  "GeM End Date 29-12-2026 3:00 PM must parse as 2026-12-29 (29 Dec 2026)"
+);
+const gemParsed = parseGemPlaywrightHtml(
+  `<div class="card">
+    <div class="block_header"><a>Supply of Next Generation Firewall Appliance</a></div>
+    <span>GEM/2026/B/9999999</span>
+    <span>End Date: 29-12-2026 3:00 PM</span>
+    <span>Start Date: 08-12-2026 11:52 AM</span>
+  </div>`
+);
+assert.equal(gemParsed.length, 1);
+assert.equal(gemParsed[0].publishedDate, "2026-12-08");
+assert.equal(gemParsed[0].submissionDeadline, "2026-12-29");
+console.log("PASS: GeM DD-MM-YYYY Start/End Date parsing checks (no MM-DD swap)");
