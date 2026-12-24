@@ -8,6 +8,7 @@ import {
   FileSpreadsheet,
   Printer,
   RotateCcw,
+  SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
 import { useTenderContext } from "@/context/TenderContext";
@@ -69,6 +70,7 @@ export function StartupOpportunitiesView() {
   const [kpiFilter, setKpiFilter] = useState<KpiFilter>("ALL");
   const [policyKbOpen, setPolicyKbOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [pagination, setPagination] = useState<{ key: string; limit: number }>({
     key: "",
     limit: 20,
@@ -305,8 +307,8 @@ export function StartupOpportunitiesView() {
         </div>
       </div>
 
-      {/* Top Subtle 4-Card KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+      {/* Top Subtle 4-Card KPI Strip (2x2 on mobile, 4-col on desktop) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <Card
           role="button"
           tabIndex={0}
@@ -321,19 +323,19 @@ export function StartupOpportunitiesView() {
               );
             }
           }}
-          className={`p-3.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/35 ${
+          className={`p-3 sm:p-4 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/35 ${
             kpiFilter === "ELIGIBLE"
               ? "border-[#0F766E] bg-[#F0FDFA]/50"
               : "hover:border-[#CBD5E1]"
           }`}
         >
-          <div className="text-xs font-medium text-[#64748B]">
+          <div className="text-[11px] sm:text-xs font-medium text-[#64748B]">
             Eligible Today (S1–S5)
           </div>
-          <div className="mt-1 text-2xl font-semibold text-[#0F172A] tabular-nums">
+          <div className="mt-1 text-xl sm:text-2xl font-semibold text-[#0F172A] tabular-nums">
             {kpis.eligibleCount}
           </div>
-          <div className="mt-1 text-xs text-[#64748B]">
+          <div className="mt-1 text-[11px] sm:text-xs text-[#64748B] leading-snug">
             +{kpis.clarificationCount} awaiting pre-bid clarity (S6)
           </div>
         </Card>
@@ -352,19 +354,19 @@ export function StartupOpportunitiesView() {
               );
             }
           }}
-          className={`p-3.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/35 ${
+          className={`p-3 sm:p-4 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/35 ${
             kpiFilter === "EXEMPTION"
               ? "border-[#0F766E] bg-[#F0FDFA]/50"
               : "hover:border-[#CBD5E1]"
           }`}
         >
-          <div className="text-xs font-medium text-[#64748B]">
+          <div className="text-[11px] sm:text-xs font-medium text-[#64748B]">
             Exemption Matches
           </div>
-          <div className="mt-1 text-2xl font-semibold text-[#0F766E] tabular-nums">
+          <div className="mt-1 text-xl sm:text-2xl font-semibold text-[#0F766E] tabular-nums">
             {kpis.exemptionCount}
           </div>
-          <div className="mt-1 text-xs text-[#64748B]">
+          <div className="mt-1 text-[11px] sm:text-xs text-[#64748B] leading-snug">
             Via Experience, Turnover, or <TermTooltip term="OEM" />{" "}
             <TermTooltip term="MAF" />
           </div>
@@ -386,31 +388,31 @@ export function StartupOpportunitiesView() {
               );
             }
           }}
-          className={`p-3.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/35 ${
+          className={`p-3 sm:p-4 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/35 ${
             kpiFilter === "CLOSING_SOON"
               ? "border-[#0F766E] bg-[#F0FDFA]/50"
               : "hover:border-[#CBD5E1]"
           }`}
         >
-          <div className="text-xs font-medium text-[#64748B]">
+          <div className="text-[11px] sm:text-xs font-medium text-[#64748B]">
             Closing Soon (≤ 5 Days)
           </div>
-          <div className="mt-1 text-2xl font-semibold text-[#0F172A] tabular-nums">
+          <div className="mt-1 text-xl sm:text-2xl font-semibold text-[#0F172A] tabular-nums">
             {kpis.closingSoonCount}
           </div>
-          <div className="mt-1 text-xs text-[#64748B]">
+          <div className="mt-1 text-[11px] sm:text-xs text-[#64748B] leading-snug">
             Eligible bids requiring urgent <TermTooltip term="MAF" />/docs
           </div>
         </Card>
 
-        <Card className="p-3.5">
-          <div className="text-xs font-medium text-[#64748B]">
+        <Card className="p-3 sm:p-4">
+          <div className="text-[11px] sm:text-xs font-medium text-[#64748B]">
             Total Opportunity Value
           </div>
-          <div className="mt-1 text-2xl font-semibold text-[#0F172A] tabular-nums">
+          <div className="mt-1 text-xl sm:text-2xl font-semibold text-[#0F172A] tabular-nums">
             {formatINRFromLakhs(kpis.totalValueLakhs)}
           </div>
-          <div className="mt-1 text-xs text-[#64748B]">
+          <div className="mt-1 text-[11px] sm:text-xs text-[#64748B] leading-snug">
             Addressable across verified S1–S5 bids
           </div>
         </Card>
@@ -418,8 +420,59 @@ export function StartupOpportunitiesView() {
 
       {/* Clean Filter Bar */}
       <div className="space-y-2 rounded-lg border border-[#E2E8F0] bg-white p-2.5">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="w-full sm:w-44">
+        {/* Mobile compact toggle row */}
+        <div className="flex items-center justify-between gap-2 md:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileFiltersOpen((prev) => !prev)}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-white px-2.5 text-xs font-medium text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[#0F766E]" />
+            <span>Filters</span>
+            {(portalFilter !== "ALL" ||
+              classFilter !== "ALL" ||
+              exemptionFilter !== "ALL" ||
+              sortBy !== "READINESS" ||
+              dateFilter.preset !== "ALL" ||
+              dateFilter.fromDate ||
+              dateFilter.toDate) && (
+              <span className="rounded-full bg-[#0F766E] px-1.5 py-0 text-[10px] font-semibold text-white">
+                {(portalFilter !== "ALL" ? 1 : 0) +
+                  (classFilter !== "ALL" ? 1 : 0) +
+                  (exemptionFilter !== "ALL" ? 1 : 0) +
+                  (sortBy !== "READINESS" ? 1 : 0) +
+                  (dateFilter.preset !== "ALL" ||
+                  dateFilter.fromDate ||
+                  dateFilter.toDate
+                    ? 1
+                    : 0)}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setHideClosed((prev) => !prev)}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors cursor-pointer ${
+              hideClosed
+                ? "border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]"
+                : "border-[#E2E8F0] bg-white text-[#64748B]"
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                hideClosed ? "bg-[#0F766E]" : "bg-[#94A3B8]"
+              }`}
+            />
+            Hide Closed
+          </button>
+        </div>
+
+        <div
+          className={`${
+            mobileFiltersOpen ? "grid grid-cols-2 gap-2" : "hidden"
+          } md:flex md:flex-wrap md:items-center md:gap-2.5`}
+        >
+          <div className="w-full md:w-44">
             <Select
               aria-label="Filter by Portal"
               value={portalFilter}
@@ -442,7 +495,7 @@ export function StartupOpportunitiesView() {
             </Select>
           </div>
 
-          <div className="w-full sm:w-52">
+          <div className="w-full md:w-52">
             <Select
               aria-label="Filter by Classification"
               value={classFilter}
@@ -460,7 +513,7 @@ export function StartupOpportunitiesView() {
             </Select>
           </div>
 
-          <div className="w-full sm:w-52">
+          <div className="w-full md:w-52">
             <Select
               aria-label="Filter by Exemption Type"
               value={exemptionFilter}
@@ -476,7 +529,7 @@ export function StartupOpportunitiesView() {
             </Select>
           </div>
 
-          <div className="w-full sm:w-56 sm:ml-auto">
+          <div className="w-full md:w-56 md:ml-auto">
             <Select
               aria-label="Sort tenders"
               value={sortBy}
@@ -491,7 +544,7 @@ export function StartupOpportunitiesView() {
           <button
             type="button"
             onClick={() => setHideClosed((prev) => !prev)}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors cursor-pointer ${
+            className={`hidden md:inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors cursor-pointer ${
               hideClosed
                 ? "border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]"
                 : "border-[#E2E8F0] bg-white text-[#64748B] hover:border-[#CBD5E1]"

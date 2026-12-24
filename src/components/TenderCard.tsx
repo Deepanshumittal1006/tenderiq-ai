@@ -77,7 +77,7 @@ export function TenderCard({ item }: { item: EvaluatedTender }) {
         }
       }}
       className={cn(
-        "group rounded-lg border bg-white p-4 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]",
+        "group rounded-lg border bg-white p-3.5 sm:p-4 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]",
         isSelected
           ? "border-[#0F766E] bg-[#F0FDFA]/30"
           : "border-[#E2E8F0] hover:border-[#CBD5E1]"
@@ -85,7 +85,7 @@ export function TenderCard({ item }: { item: EvaluatedTender }) {
     >
       {/* Row 1: Portal, Tender ID, Corrigendum | Classification Badge + Readiness */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Badge className="bg-[#F1F5F9] text-[#334155] border-[#E2E8F0]">
             {tender.portal}
           </Badge>
@@ -252,47 +252,51 @@ export function TenderCard({ item }: { item: EvaluatedTender }) {
           )}
         </div>
 
-        <div className="flex items-center gap-1.5">
-          {evaluation.exemptionTags.slice(0, 2).map((tag) => (
-            <Badge
-              key={tag}
-              className="bg-[#F8FAFC] text-[#475569] border-[#E2E8F0] text-[11px]"
-            >
-              {tag}
-            </Badge>
-          ))}
-          {tender.isUserAnalyzed && (
+        <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {evaluation.exemptionTags.slice(0, 2).map((tag) => (
+              <Badge
+                key={tag}
+                className="bg-[#F8FAFC] text-[#475569] border-[#E2E8F0] text-[11px]"
+              >
+                {tag}
+              </Badge>
+            ))}
+          </div>
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:ml-1">
+            {tender.isUserAnalyzed && (
+              <button
+                type="button"
+                aria-label="Delete analyzed tender"
+                title="Delete analyzed tender"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  deleteCustomTender(tender.id);
+                }}
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#E2E8F0] bg-white text-[#64748B] hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#991B1B] transition-colors cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            )}
             <button
               type="button"
-              aria-label="Delete analyzed tender"
-              title="Delete analyzed tender"
+              aria-label={isTracked ? "Remove from tracked" : "Track tender"}
               onClick={(e) => {
                 e.stopPropagation();
-                deleteCustomTender(tender.id);
+                toggleTrackTender(tender.id);
               }}
-              className="ml-1 inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#E2E8F0] bg-white text-[#64748B] hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#991B1B] transition-colors cursor-pointer"
+              className={cn(
+                "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border transition-colors cursor-pointer",
+                isTracked
+                  ? "border-[#99F6E4] bg-[#F0FDFA] text-[#0F766E]"
+                  : "border-[#E2E8F0] bg-white text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#0F172A]"
+              )}
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Bookmark
+                className={cn("h-3.5 w-3.5", isTracked && "fill-current")}
+              />
             </button>
-          )}
-          <button
-            type="button"
-            aria-label={isTracked ? "Remove from tracked" : "Track tender"}
-            onClick={(e) => {
-              e.stopPropagation();
-              toggleTrackTender(tender.id);
-            }}
-            className={cn(
-              "ml-1 inline-flex h-7 w-7 items-center justify-center rounded-md border transition-colors cursor-pointer",
-              isTracked
-                ? "border-[#99F6E4] bg-[#F0FDFA] text-[#0F766E]"
-                : "border-[#E2E8F0] bg-white text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#0F172A]"
-            )}
-          >
-            <Bookmark
-              className={cn("h-3.5 w-3.5", isTracked && "fill-current")}
-            />
-          </button>
+          </div>
         </div>
       </div>
     </div>

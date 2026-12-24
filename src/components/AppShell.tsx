@@ -405,6 +405,60 @@ export function AppShell() {
             })}
       </nav>
 
+      {/* Mobile Quick Tools inside Sidebar Drawer */}
+      {isMobile && (
+        <div className="border-t border-[#E2E8F0] px-2.5 py-2 space-y-1">
+          <div className="px-2 pb-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#94A3B8]">
+            Tools
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileOpen(false);
+              setGlossaryOpen(true);
+            }}
+            className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-xs font-medium text-[#334155] hover:bg-[#F8FAFC] cursor-pointer"
+          >
+            <BookA className="h-4 w-4 text-[#0F766E]" />
+            <span>Procurement Glossary</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileOpen(false);
+              setSyncModalOpen(true);
+            }}
+            className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-xs font-medium text-[#334155] hover:bg-[#F8FAFC] cursor-pointer"
+          >
+            <span className="flex items-center gap-2.5">
+              <Globe className="h-4 w-4 text-[#0F766E]" />
+              <span>Live Sync Status</span>
+            </span>
+            {liveTenders.length > 0 && (
+              <span className="rounded bg-[#F0FDFA] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#0F766E] border border-[#99F6E4]">
+                {liveTenders.length}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            disabled={isSyncing}
+            onClick={() => {
+              void syncPortals();
+              setMobileOpen(false);
+            }}
+            className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-xs font-medium text-[#0F172A] hover:bg-[#F8FAFC] disabled:opacity-50 cursor-pointer"
+          >
+            {isSyncing ? (
+              <Loader2 className="h-4 w-4 animate-spin text-[#0F766E]" />
+            ) : (
+              <RefreshCw className="h-4 w-4 text-[#0F766E]" />
+            )}
+            <span>{isSyncing ? "Syncing Portals..." : "Sync Live Portals"}</span>
+          </button>
+        </div>
+      )}
+
       {/* Active Profile Footer Pill + License Tier / Auth */}
       <div className="border-t border-[#E2E8F0] p-2.5 space-y-2">
         {edition === "bidder" ? (
@@ -549,17 +603,17 @@ export function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Clean Top Bar */}
         <header className="shrink-0 z-30 flex h-14 items-center justify-between gap-2 sm:gap-3 border-b border-[#E2E8F0] bg-white px-3 sm:px-6">
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3 md:flex-none">
             <button
               type="button"
               aria-label="Open navigation menu"
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-md border border-[#E2E8F0] text-[#334155] hover:bg-[#F8FAFC] cursor-pointer"
+              className="lg:hidden inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#E2E8F0] text-[#334155] hover:bg-[#F8FAFC] cursor-pointer"
             >
               <Menu className="h-4 w-4" />
             </button>
-            <BrandLogo size={24} className="lg:hidden" />
-            <h1 className="whitespace-nowrap shrink-0 text-sm sm:text-base font-semibold text-[#0F172A]">
+            <BrandLogo size={24} className="shrink-0 lg:hidden" />
+            <h1 className="min-w-0 flex-1 truncate text-sm sm:text-base font-semibold text-[#0F172A] md:flex-none md:whitespace-nowrap">
               {pageTitle}
             </h1>
             <Badge className="hidden xl:inline-flex shrink-0 bg-[#F1F5F9] text-[#475569] border-[#E2E8F0] font-mono text-[11px]">
@@ -567,7 +621,7 @@ export function AppShell() {
             </Badge>
           </div>
 
-          <div className="flex flex-1 items-center justify-end gap-1.5 sm:gap-2 min-w-0">
+          <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2 md:min-w-0 md:flex-1">
             {showSearch && (
               <div className="relative hidden md:block flex-1 min-w-[160px] max-w-xs">
                 <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-[#94A3B8]" />
@@ -592,7 +646,7 @@ export function AppShell() {
             <Button
               variant="outline"
               size="sm"
-              className="h-8 text-xs px-2 xl:px-3 shrink-0"
+              className="hidden md:inline-flex h-8 text-xs px-2 xl:px-3 shrink-0"
               aria-label="Glossary"
               title="Glossary"
               onClick={() => setGlossaryOpen(true)}
@@ -601,7 +655,7 @@ export function AppShell() {
               <span className="hidden xl:inline">Glossary</span>
             </Button>
 
-            <div className="inline-flex shrink-0 items-center rounded-md border border-[#E2E8F0] bg-white divide-x divide-[#E2E8F0]">
+            <div className="hidden md:inline-flex shrink-0 items-center rounded-md border border-[#E2E8F0] bg-white divide-x divide-[#E2E8F0]">
               <button
                 type="button"
                 title="View portal sync status and logs"

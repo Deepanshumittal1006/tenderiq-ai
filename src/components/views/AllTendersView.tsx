@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { RotateCcw } from "lucide-react";
+import { RotateCcw, SlidersHorizontal } from "lucide-react";
 import { useTenderContext } from "@/context/TenderContext";
 import { getDaysRemaining } from "@/lib/formatters";
 import {
@@ -40,6 +40,7 @@ export function AllTendersView() {
   const [sortBy, setSortBy] = useState<"score" | "deadline" | "published">(
     "score"
   );
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [pagination, setPagination] = useState<{ key: string; limit: number }>({
     key: "",
     limit: 20,
@@ -131,15 +132,22 @@ export function AllTendersView() {
     Boolean(dateFilter.fromDate) ||
     Boolean(dateFilter.toDate);
 
+  const activeDropdownCount =
+    (portalFilter !== "ALL" ? 1 : 0) +
+    (domainFilter !== "ALL" ? 1 : 0) +
+    (classFilter !== "ALL" ? 1 : 0) +
+    (sortBy !== "score" ? 1 : 0) +
+    (dateFilter.preset !== "ALL" || dateFilter.fromDate || dateFilter.toDate ? 1 : 0);
+
   return (
     <div className="space-y-3.5">
       {/* Compact Classification Summary Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 sm:px-3.5 py-2">
         <div className="text-xs text-[#64748B]">
           Showing <strong className="text-[#0F172A]">{filtered.length}</strong>{" "}
           of {evaluatedTenders.length} tenders
         </div>
-        <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono">
+        <div className="flex w-full md:w-auto flex-nowrap overflow-x-auto items-center gap-1.5 text-xs font-mono pb-0.5 md:pb-0">
           {(
             ["S1", "S2", "S3", "S4", "S5", "S6", "S7"] as ClassificationCode[]
           ).map((code) => (
@@ -149,7 +157,7 @@ export function AllTendersView() {
               onClick={() =>
                 setClassFilter(classFilter === code ? "ALL" : code)
               }
-              className={`rounded border px-2 py-0.5 transition-colors cursor-pointer ${
+              className={`shrink-0 rounded border px-2 py-0.5 transition-colors cursor-pointer ${
                 classFilter === code
                   ? "border-[#0F766E] bg-[#F0FDFA] text-[#0F766E] font-semibold"
                   : "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:border-[#CBD5E1]"
@@ -163,8 +171,45 @@ export function AllTendersView() {
 
       {/* Filter Bar + Date Filter */}
       <div className="space-y-2 rounded-lg border border-[#E2E8F0] bg-white p-2.5">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="w-full sm:w-44">
+        {/* Mobile compact toggle row */}
+        <div className="flex items-center justify-between gap-2 md:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileFiltersOpen((prev) => !prev)}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-white px-2.5 text-xs font-medium text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[#0F766E]" />
+            <span>Filters</span>
+            {activeDropdownCount > 0 && (
+              <span className="rounded-full bg-[#0F766E] px-1.5 py-0 text-[10px] font-semibold text-white">
+                {activeDropdownCount}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setHideClosed((prev) => !prev)}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors cursor-pointer ${
+              hideClosed
+                ? "border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]"
+                : "border-[#E2E8F0] bg-white text-[#64748B]"
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                hideClosed ? "bg-[#0F766E]" : "bg-[#94A3B8]"
+              }`}
+            />
+            Hide Closed
+          </button>
+        </div>
+
+        <div
+          className={`${
+            mobileFiltersOpen ? "grid grid-cols-2 gap-2" : "hidden"
+          } md:flex md:flex-wrap md:items-center md:gap-2.5`}
+        >
+          <div className="w-full md:w-44">
             <Select
               aria-label="Filter by Portal"
               value={portalFilter}
@@ -187,7 +232,7 @@ export function AllTendersView() {
             </Select>
           </div>
 
-          <div className="w-full sm:w-52">
+          <div className="w-full md:w-52">
             <Select
               aria-label="Filter by Domain"
               value={domainFilter}
@@ -207,7 +252,7 @@ export function AllTendersView() {
             </Select>
           </div>
 
-          <div className="w-full sm:w-52">
+          <div className="w-full md:w-52">
             <Select
               aria-label="Filter by Classification"
               value={classFilter}
@@ -226,7 +271,7 @@ export function AllTendersView() {
             </Select>
           </div>
 
-          <div className="w-full sm:w-48">
+          <div className="w-full md:w-48">
             <Select
               aria-label="Sort tenders"
               value={sortBy}
@@ -245,7 +290,7 @@ export function AllTendersView() {
           <button
             type="button"
             onClick={() => setHideClosed((prev) => !prev)}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors cursor-pointer ${
+            className={`hidden md:inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors cursor-pointer ${
               hideClosed
                 ? "border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]"
                 : "border-[#E2E8F0] bg-white text-[#64748B] hover:border-[#CBD5E1]"

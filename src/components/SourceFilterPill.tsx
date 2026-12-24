@@ -33,7 +33,7 @@ export function SourceFilterPill({
     <div
       role="group"
       aria-label="Filter by tender source"
-      className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] p-0.5"
+      className="inline-flex w-full max-w-full flex-nowrap overflow-x-auto items-center gap-0.5 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] p-0.5 sm:w-auto"
     >
       {options.map((opt) => {
         const active = value === opt.id;
@@ -43,7 +43,7 @@ export function SourceFilterPill({
             type="button"
             onClick={() => onChange(opt.id)}
             className={cn(
-              "rounded px-2.5 py-1 text-xs transition-colors cursor-pointer whitespace-nowrap",
+              "shrink-0 rounded px-2.5 py-1 text-xs transition-colors cursor-pointer whitespace-nowrap",
               active
                 ? "bg-white text-[#0F766E] font-medium shadow-2xs border border-[#E2E8F0]"
                 : "text-[#64748B] hover:text-[#0F172A]"
