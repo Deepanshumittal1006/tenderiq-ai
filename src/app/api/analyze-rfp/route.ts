@@ -12,7 +12,7 @@ import {
   validateUploadedPdfBuffer,
 } from "@/lib/security/validation";
 
-const MAX_FILES_PER_REQUEST = 5;
+const MAX_FILES_PER_REQUEST = 10;
 const MAX_SINGLE_PDF_BYTES = 20 * 1024 * 1024; // 20 MB per file
 const MAX_COMBINED_PDF_BYTES = 40 * 1024 * 1024; // 40 MB combined cap
 

@@ -1,7 +1,7 @@
 import { savePdfBlob } from "@/lib/pdf-storage";
 import { CompanyProfile, Tender } from "@/types/tender";
 
-export const MAX_MULTI_PDF_COUNT = 5;
+export const MAX_MULTI_PDF_COUNT = 10;
 export const MAX_SINGLE_PDF_BYTES = 20 * 1024 * 1024; // 20 MB per file
 export const MAX_COMBINED_PDF_BYTES = 40 * 1024 * 1024; // 40 MB combined
 

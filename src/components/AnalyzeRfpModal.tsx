@@ -404,7 +404,7 @@ export function AnalyzeRfpModal({
                   Total: {formatMb(totalBytes)}
                 </span>
               </div>
-              <ul className="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-1.5">
+              <ul className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-1.5">
                 {selectedFiles.map((file, idx) => (
                   <li
                     key={`${file.name}-${file.size}-${file.lastModified}`}
